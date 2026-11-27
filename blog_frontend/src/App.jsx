@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Bot, PenLine, Menu, X, Users, Briefcase, Wallet, Send, LogOut, User, FileText, Search, BookOpen } from 'lucide-react';
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
+import { Sparkles, Bot, PenLine, FileText, Globe } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
 import ArticleList from './components/ArticleList';
@@ -9,90 +9,42 @@ import ArticleDetail from './components/ArticleDetail';
 import UserSearch from './components/UserSearch';
 import UserHome from './components/UserHome';
 import ArticleEdit from './components/ArticleEdit';
-import Jobs from './components/Jobs';
-import Bills from './components/Bills';
-import Boss from './components/Boss';
 import AIChat from './components/AIChat';
-import RagChat from './components/RagChat';
-import RagUpload from './components/RagUpload';
-import RagSearch from './components/RagSearch';
+import CrawlerNote from './components/CrawlerNote';
 import Resume from './components/Resume';
 
 function Navigation() {
-  const navigate = useNavigate();
   const token = localStorage.getItem('token');
-  const username = localStorage.getItem('username');
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('username');
-    navigate('/login');
-    setIsMenuOpen(false);
-  };
-
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen);
-  };
-
-  const handleLinkClick = () => {
-    setIsMenuOpen(false);
-  };
 
   return (
     <nav>
       <div className="nav-container">
-        <Link to="/blog" className="nav-brand" onClick={handleLinkClick}>
+        <Link to="/blog" className="nav-brand">
           <Sparkles size={18} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '6px' }} />
           我的博客
         </Link>
 
         <div className="nav-right">
-          <Link to="/ai" className="btn-chat" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <Link to="/crawler-note" className="btn-chat" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Globe size={16} /> 网页转笔记
+          </Link>
+          <Link to="/ai" className="btn-chat" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
             <Bot size={16} /> 深度研究
           </Link>
-          <Link to="/rag-chat" className="btn-chat" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <BookOpen size={16} /> 知识库问答
-          </Link>
-          <Link to="/resume" className="btn-resume" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <Link to="/resume" className="btn-resume" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
             <FileText size={16} /> 我的简历
           </Link>
 
           {token ? (
-            <>
-              <Link to="/publish" className="btn-publish" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <PenLine size={16} /> 发布
-              </Link>
-              <div className="dropdown">
-                <button className="dropdown-btn" onClick={toggleMenu} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  {isMenuOpen ? <><X size={16} /> 关闭</> : <><Menu size={16} /> 更多</>}
-                </button>
-                <div className={`dropdown-menu ${isMenuOpen ? 'active' : ''}`}>
-                  <Link to="/resume" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><FileText size={15} /> 我的简历</Link>
-                  <Link to="/search" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Users size={15} /> 搜索用户</Link>
-                  <Link to="/jobs" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Briefcase size={15} /> 招聘信息</Link>
-                  <Link to="/bills" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Wallet size={15} /> 智能记账</Link>
-                  <Link to="/boss" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Send size={15} /> 投递简历</Link>
-                  <Link to="/rag" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><FileText size={15} /> 文档解析</Link>
-                  <Link to="/rag-search" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Search size={15} /> 召回测试</Link>
-                  <Link to="/rag-chat" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><BookOpen size={15} /> 知识库问答</Link>
-                  <Link to="/ai" className="dropdown-item" onClick={handleLinkClick} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Bot size={15} /> 深度研究</Link>
-                  <div className="dropdown-divider"></div>
-                  <div className="dropdown-user">
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><User size={14} /> {username}</span>
-                    <button className="btn-logout-small" onClick={handleLogout} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <LogOut size={13} /> 退出
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </>
+            <Link to="/publish" className="btn-publish" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <PenLine size={16} /> 发布
+            </Link>
           ) : (
             <>
-              <Link to="/login" className="btn-login" onClick={handleLinkClick}>
+              <Link to="/login" className="btn-login">
                 登录
               </Link>
-              <Link to="/register" className="btn-register" onClick={handleLinkClick}>
+              <Link to="/register" className="btn-register">
                 注册
               </Link>
             </>
@@ -374,12 +326,7 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/publish" element={<Publish />} />
           <Route path="/search" element={<UserSearch />} />
-          <Route path="/jobs" element={<Jobs />} />
-          <Route path="/bills" element={<Bills />} />
-          <Route path="/boss" element={<Boss />} />
-          <Route path="/rag" element={<RagUpload />} />
-          <Route path="/rag-search" element={<RagSearch />} />
-          <Route path="/rag-chat" element={<RagChat />} />
+          <Route path="/crawler-note" element={<CrawlerNote />} />
           <Route path="/ai" element={<AIChat />} />
           <Route path="/resume" element={<Resume />} />
           <Route path="/user/:id" element={<UserHome />} />

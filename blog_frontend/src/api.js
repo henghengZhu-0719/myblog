@@ -23,25 +23,15 @@ export const searchUsers = (searchname, page = 1, size = 10) => api.get('/users'
 export const getUserById = (id) => api.get(`/users/${id}`);
 export const deleteArticle = (id) => api.delete(`/articles/${id}`);
 export const editArticle = (id, data) => api.put(`/articles/${id}`, data);
-export const getJobs = (date, range = 'weekly') => api.get('/jobs', { params: { query_date: date, range } });
-export const triggerCrawl = () => api.post('/actions/crawl');
-export const getCrawlResult = () => api.get('/actions/crawl/result');
-export const analyzeBills = (formData) => api.post('/actions/bill', formData, {
-  headers: {
-    'Content-Type': 'multipart/form-data',
-  },
-});
-export const createBill = (data) => api.post('/bills', data);
-export const getBills = (date, range = 'weekly') => api.get('/bills', { params: { query_date: date, range } });
-export const crawlBoss = (urls) => api.post('/boss/crawl', urls);
-export const createBoss = (data) => api.post('/boss', data);
-
-export const uploadRagFiles = (formData) => api.post('/rag/upload', formData, {
-  headers: { 'Content-Type': 'multipart/form-data' },
-});
-
-export const searchRag = (query, top_k = 5, use_reranker = false) =>
-  api.get('/rag/search', { params: { query, top_k, use_reranker } });
+export const uploadEditorImage = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return api.post('/media/image', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+};
+export const getCrawlerNoteStatus = () => api.get('/crawler-note/status');
+export const extractWebpageNote = (data) => api.post('/crawler-note/extract', data);
 
 // AI Chat is handled using fetch for SSE in the component directly, so we can remove sendChatMessage from here.
 

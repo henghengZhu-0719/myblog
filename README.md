@@ -68,8 +68,8 @@ docker-compose up --build -d
 
 - **前端访问**: http://localhost
 - **后端文档**: http://localhost:8001/docs
-- **数据库**: 192.168.1.8:3306 (数据库: myapp, 用户: root, 密码: 020110)
-- **向量库**: http://192.168.1.8:6333 (collection: MyBlog)
+- **数据库**: 本地 SQLite (`blog_backend/local_dev.db`，支持通过 `DATABASE_URL` 或 `DB_HOST` 切换 MySQL)
+- **向量库**: 本地嵌入式 Qdrant (`blog_backend/data/qdrant_db`，collection: `MyBlog`)
 
 ### 方式二：本地开发运行
 

@@ -63,3 +63,5 @@ logs/
 frontend.log
 backend.log
 nohup.out
+*.db
+blog_backend/data/uploads/

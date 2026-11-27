@@ -115,7 +115,16 @@ function UserHome() {
                 </h3>
                 <div className="article-card-content">
                   {/* 用户主页这里没有内容摘要，可以加上简单的描述或者留空 */}
-                  <p>{(article.content || '').substring(0, 100)}</p>
+                  <p>{(article.content || '')
+                    .replace(/^\s*>\s*原文链接[:：].*$/gm, '')
+                    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+                    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+                    .replace(/^#{1,6}\s+/gm, '')
+                    .replace(/[*_~`>]+/g, '')
+                    .replace(/https?:\/\/\S+/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                    .substring(0, 100)}</p>
                 </div>
                 <div className="article-card-footer">
                   <span>阅读量: {article.view_count || 0}</span>

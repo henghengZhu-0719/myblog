@@ -1,0 +1,23 @@
+services:
+  backend:
+    image: ${ACR_REGISTRY}/${ACR_NAMESPACE}/myblog-backend:latest
+    container_name: blog-backend
+    restart: always
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/blog.db?check_same_thread=false}
+      AGENT_ROOT: ${AGENT_ROOT:-./data}
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8001:8000"
+
+  frontend:
+    image: ${ACR_REGISTRY}/${ACR_NAMESPACE}/myblog-frontend:latest
+    container_name: blog-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend

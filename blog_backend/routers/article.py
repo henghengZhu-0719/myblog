@@ -1,5 +1,7 @@
 # router/article.py
-from fastapi import APIRouter, Depends, HTTPException
+import hashlib
+from pathlib import Path
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from database import get_db
@@ -10,6 +12,46 @@ import asyncio
 
 router = APIRouter()
 
+_EDITOR_UPLOADS_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads" / "editor"
+_EDITOR_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+_ALLOWED_IMAGE_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+    "image/avif": ".avif",
+}
+
+
+@router.post("/media/image")
+async def upload_editor_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+    ext = _ALLOWED_IMAGE_TYPES.get(content_type)
+    if not ext:
+        suffix = Path(file.filename or "").suffix.lower()
+        if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"}:
+            ext = ".jpg" if suffix == ".jpeg" else suffix
+        else:
+            raise HTTPException(status_code=400, detail="仅支持上传 JPG/PNG/WebP/GIF/AVIF 图片")
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="上传的图片为空")
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="图片大小不能超过 10MB")
+
+    digest = hashlib.sha256(data).hexdigest()[:20]
+    filename = f"{digest}{ext}"
+    target = _EDITOR_UPLOADS_DIR / filename
+    if not target.exists():
+        target.write_bytes(data)
+
+    return {"url": f"/api/uploads/editor/{filename}", "filename": filename}
+
 # 发布文章
 @router.post("/articles")
 async def publish_article(article_create: ArticleCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -19,7 +61,7 @@ async def publish_article(article_create: ArticleCreate, db: Session = Depends(g
     db_article = Article(
         title=article_create.title,    # 存清洗后的
         content=article_create.content,
-        cover=article_create.cover,
+        cover=(article_create.cover or "").strip() or "/api/uploads/default-cover.jpg",
         user_id=current_user.id,
     )
     db.add(db_article)

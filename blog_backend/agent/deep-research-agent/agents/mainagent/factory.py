@@ -19,19 +19,8 @@ from agents.research_agent import (
     RESEARCHER_INSTRUCTIONS,
     RESEARCH_WORKFLOW_INSTRUCTIONS,
     SUBAGENT_DELEGATION_INSTRUCTIONS,
-    RAG_AGENT_INSTRUCTIONS,
 )
 from .config import Settings
-from agent.rag.pipeline.graph import RagGraph
-
-# 全局缓存，避免重复创建重量级的 RagGraph 实例
-_rag_graph: RagGraph | None = None
-
-def _get_rag_graph() -> RagGraph:
-    global _rag_graph
-    if _rag_graph is None:
-        _rag_graph = RagGraph()
-    return _rag_graph
 
 
 class ResearchAgentFactory:
@@ -102,5 +91,4 @@ class ResearchAgentFactory:
             backend=FilesystemBackend(
                 root_dir=config.agent_root
             ),
-            skills=["/Users/zhuyq/blog/blog_backend/agent/deep-research-agent/skills/rag-knowledge-base"],
         )

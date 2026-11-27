@@ -6,13 +6,7 @@ services:
     ports:
       - "8001:8000"
     environment:
-      DB_HOST: "192.168.1.8"
-      DB_PORT: "3306"
-      DB_USER: root
-      DB_PASSWORD: "020110"
-      DB_NAME: myapp
-      QDRANT_URL: "http://192.168.1.8:6333"
-      QDRANT_COLLECTION: MyBlog
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./local_dev.db?check_same_thread=false}
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}

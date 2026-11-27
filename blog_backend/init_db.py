@@ -1,23 +1,30 @@
 import os
 
-import pymysql
+from config import sqlalchemy_database_url
 from database import engine, Base
-from models import User, Article, Comment, Tag, Job, Bill, Boss
+from models import User, Article, Tag
 
-DB_HOST = os.getenv("DB_HOST", "192.168.1.8")
-DB_PORT = int(os.getenv("DB_PORT", "3306"))
-DB_USER = os.getenv("DB_USER", "root")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "020110")
-DB_NAME = os.getenv("DB_NAME", "myapp")
 
 def create_database():
+    if sqlalchemy_database_url.startswith("sqlite"):
+        print("✅ Using local SQLite database")
+        return
+
+    import pymysql
+
+    db_host = os.getenv("DB_HOST", "localhost")
+    db_port = int(os.getenv("DB_PORT", "3306"))
+    db_user = os.getenv("DB_USER", "root")
+    db_password = os.getenv("DB_PASSWORD", "020110")
+    db_name = os.getenv("DB_NAME", "myapp")
+
     conn = pymysql.connect(
-        host=DB_HOST,
-        port=DB_PORT,
-        user=DB_USER,
-        password=DB_PASSWORD,
+        host=db_host,
+        port=db_port,
+        user=db_user,
+        password=db_password,
     )
-    conn.cursor().execute(f"CREATE DATABASE IF NOT EXISTS {DB_NAME}")
+    conn.cursor().execute(f"CREATE DATABASE IF NOT EXISTS {db_name}")
     conn.close()
     print("✅ Database ensured")
 

@@ -1,72 +1,54 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getArticleDetail, editArticle } from '../api';
+import ArticleEditor from './ArticleEditor';
 
 function ArticleEdit() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [cover, setCover] = useState('');
+  const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     getArticleDetail(id)
-      .then(response => {
-        const { article } = response.data;
-        setTitle(article.title);
-        setContent(article.content);
-        setCover(article.cover || '');
+      .then((response) => {
+        setArticle(response.data.article);
         setLoading(false);
       })
-      .catch(error => {
-        console.error('Error fetching article detail:', error);
-        alert('获取文章详情失败');
-        navigate('/');
+      .catch((err) => {
+        console.error('Error fetching article detail:', err);
+        setError('获取文章详情失败');
+        setLoading(false);
       });
-  }, [id, navigate]);
+  }, [id]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await editArticle(id, { title, content, cover });
-      alert('修改成功');
-      navigate(`/article/${id}`);
-    } catch (error) {
-      console.error('Failed to update article:', error);
-      alert('修改文章失败');
-    }
+  const handleUpdate = async ({ title, content, cover }) => {
+    await editArticle(id, { title, content, cover });
+    navigate(`/article/${id}`);
   };
 
-  if (loading) return <div>加载中...</div>;
+  if (loading) {
+    return <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>加载中...</div>;
+  }
+  if (error || !article) {
+    return (
+      <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
+        <p style={{ color: '#b02a37', marginBottom: '1rem' }}>{error || '文章不存在'}</p>
+        <button onClick={() => navigate('/blog')} style={{ width: 'auto' }}>返回文章列表</button>
+      </div>
+    );
+  }
 
   return (
-    <div className="card">
-      <h2>编辑文章</h2>
-      <form onSubmit={handleSubmit}>
-        <input
-          type="text"
-          placeholder="标题"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-        <textarea
-          placeholder="内容"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows="10"
-          required
-        />
-        <input
-          type="text"
-          placeholder="封面图片链接 (可选)"
-          value={cover}
-          onChange={(e) => setCover(e.target.value)}
-        />
-        <button type="submit">保存修改</button>
-      </form>
-    </div>
+    <ArticleEditor
+      mode="edit"
+      initialTitle={article.title || ''}
+      initialContent={article.content || ''}
+      initialCover={article.cover || ''}
+      submitLabel="保存修改"
+      onSubmit={handleUpdate}
+    />
   );
 }
 
