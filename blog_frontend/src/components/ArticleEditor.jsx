@@ -301,12 +301,12 @@ function ArticleEditor({
 
       {/* 错误或状态提示条 */}
       {notice && (
-        <div className={`editor-notice ${notice.type}`}>
+        <div className={`editor-notice ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <AlertCircle size={16} />
             {notice.text}
           </span>
-          <button type="button" onClick={() => setNotice(null)} className="editor-notice-close">
+          <button type="button" onClick={() => setNotice(null)} className="editor-notice-close" aria-label="关闭提示">
             <X size={15} />
           </button>
         </div>
@@ -551,7 +551,7 @@ function ArticleEditor({
           display: inline-flex;
           align-items: center;
           gap: 3px;
-          color: #1e7e34;
+          color: var(--success-text);
         }
         .editor-ghost-btn {
           width: auto;
@@ -602,7 +602,7 @@ function ArticleEditor({
         }
         .editor-notice.error {
           background: rgba(220, 53, 69, 0.1);
-          color: #b02a37;
+          color: var(--danger-text);
         }
         .editor-notice-close {
           width: auto;
@@ -760,7 +760,7 @@ function ArticleEditor({
           padding: 0.1rem 0.5rem;
           border-radius: 999px;
           background: rgba(40, 167, 69, 0.12);
-          color: #1e7e34;
+          color: var(--success-text);
         }
         .editor-cover-content {
           padding: 0 1.25rem 1rem;
@@ -803,7 +803,7 @@ function ArticleEditor({
           margin: 0;
           padding: 0.6rem;
           background: rgba(220, 53, 69, 0.1);
-          color: #b02a37;
+          color: var(--danger-text);
           border: none;
           border-radius: 8px;
           display: inline-flex;

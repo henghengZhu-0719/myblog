@@ -543,3 +543,7 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
 .chat-latest { align-self: center; flex-shrink: 0; font-size: 13px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; }
 @media (hover: none) { .article-card:hover { transform: none; } }
+
+.mobile-more { max-height: calc(100dvh - var(--tabs-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+.mobile-more-layer { z-index: 130; }
+.shell-backdrop { cursor: default; }
