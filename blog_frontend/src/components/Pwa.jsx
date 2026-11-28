@@ -62,7 +62,7 @@ export function PwaProvider({ children }) {
     if (!waiting || activating.current) return;
     activating.current = true;
     setUpdateStatus('正在更新…');
-    waiting.postMessage({ type: 'ACTIVATE_UPDATE' });
+    try { waiting.postMessage({ type: 'ACTIVATE_UPDATE' }); } catch { activating.current = false; setUpdateStatus(''); }
   };
   return <PwaContext.Provider value={{ installed, install, help, setHelp, waiting, update, updateStatus }}>{children}</PwaContext.Provider>;
 }

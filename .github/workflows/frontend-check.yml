@@ -1,0 +1,36 @@
+name: Frontend validation
+on:
+  pull_request:
+    paths:
+      - 'blog_frontend/**'
+      - '.github/workflows/frontend-check.yml'
+  push:
+    branches: ['feat/mobile-first-ux']
+    paths:
+      - 'blog_frontend/**'
+      - '.github/workflows/frontend-check.yml'
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blog_frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: blog_frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false @playwright/test@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --config=playwright.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: frontend-test-results
+          path: blog_frontend/test-results

@@ -52,4 +52,6 @@
 
 第十批 P2：安装与版本更新流程、PNG 图标、构建生成版本化 Service Worker。P1/P2 开发代码完成，P3 验证尚未执行。PWA 需要 HTTPS，不承诺离线访问私有文章。
 
+第十一批 P3：修复退出登录后列表快照、搜索空态、Service Worker 版本哈希及 Nginx 缓存响应头，构建采用 npm ci。新增独立 PR CI（不访问生产 secrets），覆盖构建、Chromium/WebKit 移动与桌面模拟、PWA 静态资源。真实设备与线上验收仍需执行。
+
 每阶段更新本文件。未验证的功能不得标记为测试通过。

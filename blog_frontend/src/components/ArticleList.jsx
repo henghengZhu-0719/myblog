@@ -37,10 +37,11 @@ function getPlainExcerpt(content = '', title = '') {
 
 // Memory-only snapshot; never persist private article bodies to browser storage.
 let listSnapshot = null;
+export function clearBlogSnapshot() { listSnapshot = null; }
 function ArticleList() {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const username = localStorage.getItem('username');
+  const username = localStorage.getItem('token') ? localStorage.getItem('username') : null;
   const restore = useRef(Boolean(listSnapshot && listSnapshot.username === username && (navigationType === 'POP' || location.state?.restoreBlog)));
   const initial = restore.current ? listSnapshot : null;
   const [query, setQuery] = useState(initial?.query || '');
@@ -136,7 +137,7 @@ function ArticleList() {
       </div>
       {normalized && <div className="library-search-status" role="status">已加载 {articles.length} 篇，匹配 {visibleArticles.length} 篇。{hasMore && '还有未搜索的文章。'} {hasMore && !searchAll && <button className="secondary-button" disabled={loading} onClick={() => setSearchAll(true)}>搜索剩余文章</button>}{searchAll && <button className="secondary-button" onClick={() => { setSearchAll(false); setSearchProgress(''); }}>停止搜索</button>} {searchProgress}</div>}
       {normalized && visibleArticles.length === 0 && !loading && !error && <PageState title={hasMore ? '已加载文章中没有匹配项' : '未找到匹配文章'} description={hasMore ? '可继续搜索剩余文章。' : '试试其他关键词。'}/>}
-      {articles.length === 0 && !loading && !error ? (
+      {articles.length === 0 && !loading && !error && !normalized ? (
         <PageState title="还没有文章" description="开始创作你的第一篇文章吧。"><Link to="/publish" className="btn"><PenLine size={16}/> 写文章</Link></PageState>
       ) : (
         <div className={`article-grid library-layout-${layout}`}>

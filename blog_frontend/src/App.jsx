@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, use
 import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
-import ArticleList from './components/ArticleList';
+import ArticleList, { clearBlogSnapshot } from './components/ArticleList';
 import Publish from './components/Publish';
 import ArticleDetail from './components/ArticleDetail';
 import UserSearch from './components/UserSearch';
@@ -50,6 +50,7 @@ function Navigation() {
     return () => mq.removeEventListener('change', resize);
   }, []);
   const logout = () => {
+    clearBlogSnapshot();
     localStorage.removeItem('token');
     localStorage.removeItem('username');
     setMore(false);
