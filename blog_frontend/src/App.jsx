@@ -13,6 +13,7 @@ import AIChat from './components/AIChat';
 import CrawlerNote from './components/CrawlerNote';
 import Resume from './components/Resume';
 import { Modal, PageState } from './components/ui';
+import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
 
 function Navigation() {
   const location = useLocation();
@@ -79,11 +80,11 @@ function Navigation() {
     <aside className="desktop-sidebar">
       <div className="sidebar-heading"><Link className="shell-brand" to="/blog" aria-label="MyBlog 首页"><span className="brand-full">MyBlog</span><span className="brand-compact">M</span></Link>
       <button className="shell-icon" aria-label={collapsed ? '展开侧边栏' : '折叠侧边栏'} aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button></div>
-      <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}</nav>
+      <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}<InstallAction/></nav>
       {token && <button className="shell-link shell-logout" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}
     </aside>
     <Modal id="mobile-more-menu" open={more} onClose={() => setMore(false)} title="更多功能">
-      <div className="ui-menu-list">{secondary.map(item)}
+      <div className="ui-menu-list">{secondary.map(item)}<InstallAction/>
       {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}</div>
     </Modal>
     <nav className="mobile-tabs" aria-label="移动端导航">
@@ -105,7 +106,7 @@ function Landing() {
 
 function App() {
   return (
-    <Router>
+    <PwaProvider><Router>
       <RouteScroll />
       <Navigation />
       <main className="container app-content">
@@ -125,7 +126,8 @@ function App() {
           <Route path="*" element={<PageState title="页面不存在" description="该页面可能已经移动或删除。"><Link className="btn" to="/blog">返回博客</Link></PageState>} />
         </Routes>
       </main>
-    </Router>
+      <UpdateBanner/>
+    </Router></PwaProvider>
   );
 }
 

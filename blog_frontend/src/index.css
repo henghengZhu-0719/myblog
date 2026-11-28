@@ -635,3 +635,7 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
  .editor-shell .editor-toolbar-left button { min-width:44px; min-height:44px; }
 }
 @media (max-width:359px) { .blog-library .library-layout-grid { grid-template-columns:1fr; } }
+
+.pwa-update { position:fixed; right:16px; bottom:20px; z-index:125; display:flex; align-items:center; gap:8px; flex-wrap:wrap; max-width:calc(100% - 32px); padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--bg-main); color:var(--text-primary); box-shadow:var(--shadow-hover); font-size:14px; }
+.pwa-update .ui-button { padding:8px 12px; }
+@media(max-width:899px){.pwa-update{bottom:calc(var(--tabs-height) + env(safe-area-inset-bottom) + 12px);left:12px;right:12px;max-width:none;}}
