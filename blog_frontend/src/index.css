@@ -1,17 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
   /* 小红书式极简白配色 */
-  --primary: #fe2c55;
-  --primary-light: #ff6b81;
-  --primary-gradient: linear-gradient(135deg, #fe2c55 0%, #ff6b81 100%);
+  --primary: #2563eb;
+  --primary-light: #1d4ed8;
+  --primary-gradient: #2563eb;
   
   --bg-main: #ffffff;
   --bg-card: #f7f8fa;
   --bg-hover: #f0f1f3;
   
   --text-primary: #1a1a1a;
-  --text-secondary: #9b9b9b;
+  --text-secondary: #646b78;
   
   --border: #efefef;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
@@ -90,7 +89,7 @@ button, .btn {
 button:hover, .btn:hover {
   background: var(--primary-light);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(254, 44, 85, 0.3);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
 button:disabled, .btn:disabled {
@@ -115,7 +114,7 @@ input, textarea, select {
 input:focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(254, 44, 85, 0.1);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 input::placeholder, textarea::placeholder {
@@ -159,7 +158,7 @@ h4 { font-size: 1.25rem; }
 .tag {
   display: inline-block;
   padding: 0.25rem 0.75rem;
-  background: rgba(254, 44, 85, 0.08);
+  background: rgba(37, 99, 235, 0.08);
   color: var(--primary);
   border-radius: 20px;
   font-size: 0.875rem;
@@ -300,11 +299,11 @@ h4 { font-size: 1.25rem; }
 
 /* 错误和成功消息 */
 .error-message {
-  background: rgba(254, 44, 85, 0.08);
+  background: rgba(37, 99, 235, 0.08);
   color: var(--primary);
   padding: 0.875rem 1rem;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(254, 44, 85, 0.2);
+  border: 1px solid rgba(37, 99, 235, 0.2);
   margin-bottom: 1rem;
   font-size: 0.95rem;
 }
@@ -414,7 +413,7 @@ h4 { font-size: 1.25rem; }
 
 /* 选中文本颜色 */
 ::selection {
-  background: rgba(254, 44, 85, 0.2);
+  background: rgba(37, 99, 235, 0.2);
   color: var(--text-primary);
 }
 
@@ -457,3 +456,42 @@ pre code {
   padding: 0;
   color: var(--text-primary);
 }
+
+/* Mobile-first shell: navigation stays outside the scrolling content. */
+:root { --sidebar-width: 224px; --tabs-height: 64px; --header-height: 56px; --shadow: none; --shadow-hover: 0 2px 10px #0000000a; --transition: background-color .15s, color .15s, border-color .15s; }
+body { min-height: 100dvh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, input, textarea, select { font: inherit; }
+button, .btn { min-height: 44px; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.card:hover { transform: none; background: var(--bg-main); box-shadow: var(--shadow); }
+button:hover, .btn:hover { transform: none; box-shadow: none; }
+.app-content { min-width: 0; width: 100%; padding: 16px max(16px, env(safe-area-inset-right)) calc(var(--tabs-height) + env(safe-area-inset-bottom) + 24px) max(16px, env(safe-area-inset-left)); }
+.mobile-header { position: sticky; top: 0; z-index: 90; display: flex; align-items: center; justify-content: space-between; min-height: calc(var(--header-height) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); background: var(--bg-main); border-bottom: 1px solid var(--border); }
+.shell-brand { color: var(--text-primary); font-size: 20px; font-weight: 750; letter-spacing: -.7px; }
+.shell-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; color: var(--text-primary); background: transparent; border-radius: 10px; padding: 0; }
+.shell-icon:hover { background: var(--bg-hover); color: var(--text-primary); }
+.desktop-sidebar { display: none; }
+.mobile-tabs { position: fixed; inset: auto 0 0; z-index: 120; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); min-height: calc(var(--tabs-height) + env(safe-area-inset-bottom)); padding: 4px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--bg-main); border-top: 1px solid var(--border); border-bottom: 0; box-shadow: none; }
+.shell-link { color: var(--text-secondary); background: transparent; border: 0; border-radius: 10px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; min-height: 44px; font-size: 14px; font-weight: 500; text-align: left; }
+.shell-link.active { color: var(--primary); background: var(--bg-hover); font-weight: 650; }
+.shell-link:hover { background: var(--bg-hover); color: var(--primary); }
+.mobile-tabs .shell-link { flex-direction: column; justify-content: center; gap: 3px; padding: 4px 0; font-size: 11px; white-space: nowrap; }
+.mobile-tabs .shell-link.active { background: transparent; }
+.mobile-more-layer { position: fixed; inset: 0; z-index: 110; }
+.shell-backdrop { position: absolute; inset: 0; background: #0006; border-radius: 0; width: 100%; }
+.shell-backdrop:hover { background: #0006; }
+.mobile-more { position: absolute; bottom: calc(var(--tabs-height) + env(safe-area-inset-bottom)); left: 0; right: 0; background: var(--bg-main); padding: 16px; border-radius: 20px 20px 0 0; border: 1px solid var(--border); }
+.sheet-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.shell-logout { width: 100%; }
+.card, .article-card { min-width: 0; }
+@media (min-width: 900px) {
+ .mobile-header, .mobile-tabs, .mobile-more-layer { display: none; }
+ .desktop-sidebar { display: flex; flex-direction: column; gap: 24px; position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); background: var(--bg-card); border-right: 1px solid var(--border); padding: 28px 16px; }
+ .desktop-sidebar .shell-brand { padding: 0 12px; }
+ .desktop-links { display: flex; flex-direction: column; gap: 4px; position: static; background: transparent; border: 0; box-shadow: none; }
+ .shell-separator { height: 1px; background: var(--border); margin: 12px 8px; }
+ .desktop-sidebar .shell-logout { margin-top: auto; }
+ .app-content { margin: 0 auto; margin-left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); max-width: none; padding: 32px clamp(20px,4vw,64px); }
+}
+@media (max-width: 899px) { .card { padding: 16px; } input, textarea, select { font-size: 16px !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
