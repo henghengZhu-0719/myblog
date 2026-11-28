@@ -54,4 +54,6 @@
 
 第十一批 P3：修复退出登录后列表快照、搜索空态、Service Worker 版本哈希及 Nginx 缓存响应头，构建采用 npm ci。新增独立 PR CI（不访问生产 secrets），覆盖构建、Chromium/WebKit 移动与桌面模拟、PWA 静态资源。真实设备与线上验收仍需执行。
 
+P3 首轮 CI：npm ci 与 npm run build 两次通过；Playwright 1.51.1 不支持 ubuntu-latest 当前 Ubuntu 26.04 镜像，固定为 ubuntu-24.04 后重新验证。npm audit 报告 15 项依赖漏洞，尚待分类评估，未执行强制升级。
+
 每阶段更新本文件。未验证的功能不得标记为测试通过。
