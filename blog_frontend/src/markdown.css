@@ -1,7 +1,7 @@
 /* Markdown Content Styles */
 .markdown-content {
   line-height: 1.6;
-  color: #333;
+  color: var(--text-primary);
   overflow-wrap: break-word;
   word-wrap: break-word;
 }
@@ -52,12 +52,12 @@
 }
 
 .markdown-content pre {
-  background: #f6f8fa;
+  background: var(--bg-card);
   padding: 16px;
   border-radius: 6px;
   overflow-x: auto; /* 代码块横向滚动 */
   font-size: 14px;
-  border: 1px solid #e1e4e8;
+  border: 1px solid var(--border);
 }
 
 .markdown-content code {
@@ -76,8 +76,8 @@
 }
 
 .markdown-content blockquote {
-  border-left: 4px solid #dfe2e5;
-  color: #6a737d;
+  border-left: 4px solid var(--border);
+  color: var(--text-secondary);
   padding: 0 1em;
   margin: 0 0 16px 0;
 }
@@ -106,7 +106,7 @@
 
 .markdown-content hr {
   border: none;
-  border-top: 1px solid #e1e4e8;
+  border-top: 1px solid var(--border);
   margin: 1.5em 0;
 }
 
@@ -122,11 +122,11 @@
 .markdown-content table th,
 .markdown-content table td {
   padding: 6px 13px;
-  border: 1px solid #dfe2e5;
+  border: 1px solid var(--border);
 }
 
 .markdown-content table tr:nth-child(2n) {
-  background-color: #f6f8fa;
+  background-color: var(--bg-card);
 }
 
 /* 详情页头部响应式 */
@@ -144,7 +144,7 @@
   font-size: 24px;
   word-break: break-word; /* 防止长标题撑开 */
   flex: 1; /* 占据剩余空间 */
-  min-width: 200px; /* 最小宽度 */
+  min-width: 0; /* 最小宽度 */
 }
 
 .article-actions {
@@ -184,10 +184,10 @@
   }
   
   .markdown-content p {
-    font-size: 0.95rem;
+    font-size: 1rem;
   }
   
   .markdown-content pre {
-    font-size: 12px;
+    font-size: 13px;
   }
 }

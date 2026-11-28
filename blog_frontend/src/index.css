@@ -522,3 +522,13 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
  .shell-link.active { color: var(--primary); }
  .shell-backdrop { background: #0009; }
 }
+
+.article-back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+.article-detail-container .markdown-content { line-height: 1.8; }
+.article-detail-container .card { padding: clamp(16px, 3vw, 32px); }
+@media (max-width: 899px) {
+ .keyboard-open .mobile-tabs { display: none; }
+ .keyboard-open .app-content { padding-bottom: 16px; }
+ .keyboard-open .chat-shell { height: max(220px, calc(var(--visible-height, 100dvh) - var(--header-height) - env(safe-area-inset-top) - 32px)); min-height: 220px; }
+}
+@media print { .desktop-sidebar, .mobile-header, .mobile-tabs, .mobile-more-layer { display: none !important; } .app-content { margin: 0; width: 100%; padding: 0; } :root { --bg-main: #fff; --bg-card: #fff; --text-primary: #111; --text-secondary: #444; --border: #ddd; --primary: #222; --primary-gradient: #222; } }

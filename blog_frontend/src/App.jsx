@@ -18,6 +18,22 @@ function Navigation() {
   const navigate = useNavigate();
   const token = localStorage.getItem('token');
   const [more, setMore] = React.useState(false);
+  React.useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      const focused = document.activeElement;
+      const editing = focused && ['INPUT','TEXTAREA','SELECT'].includes(focused.tagName);
+      const keyboard = editing && vv.scale <= 1.05 && window.innerHeight - vv.height > 120;
+      document.documentElement.classList.toggle('keyboard-open', Boolean(keyboard));
+      document.documentElement.style.setProperty('--visible-height', vv.height + 'px');
+    };
+    vv.addEventListener('resize', sync);
+    document.addEventListener('focusin', sync);
+    document.addEventListener('focusout', sync);
+    sync();
+    return () => { vv.removeEventListener('resize', sync); document.removeEventListener('focusin', sync); document.removeEventListener('focusout', sync); document.documentElement.classList.remove('keyboard-open'); document.documentElement.style.removeProperty('--visible-height'); };
+  }, []);
   React.useEffect(() => setMore(false), [location.pathname]);
   React.useEffect(() => {
     if (!more) return;

@@ -47,6 +47,13 @@ function ArticleEditor({
   const [notice, setNotice] = useState(null);
   const [draftStatus, setDraftStatus] = useState('');
 
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)');
+    const handleResize = () => { if (mq.matches) setViewMode(v => v === 'split' ? 'edit' : v); };
+    mq.addEventListener('change', handleResize);
+    return () => mq.removeEventListener('change', handleResize);
+  }, []);
+
   const textareaRef = useRef(null);
   const inlineImageInputRef = useRef(null);
   const coverImageInputRef = useRef(null);

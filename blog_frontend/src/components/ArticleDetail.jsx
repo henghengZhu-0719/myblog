@@ -10,13 +10,19 @@ function ArticleDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [articleData, setArticleData] = useState(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const currentUser = localStorage.getItem('username');
 
   useEffect(() => {
+    let active = true;
+    setArticleData(null);
+    setError('');
     getArticleDetail(id)
-      .then(response => setArticleData(response.data))
-      .catch(error => console.error('Error fetching article detail:', error));
-  }, [id]);
+      .then(response => { if (active) setArticleData(response.data); })
+      .catch(() => { if (active) setError('无法加载文章，请稍后重试。'); });
+    return () => { active = false; };
+  }, [id, retry]);
 
   const handleDelete = async () => {
     if (window.confirm('确定要删除这篇文章吗？')) {
@@ -31,18 +37,20 @@ function ArticleDetail() {
     }
   };
 
-  if (!articleData) return <div>加载中...</div>;
+  if (error) return <div className="empty-state" role="alert"><p>{error}</p><button onClick={() => setRetry(v => v + 1)}>重新加载</button></div>;
+  if (!articleData) return <div className="empty-state" role="status">正在加载文章…</div>;
 
   const { article, author } = articleData;
 
   return (
-    <div className="article-detail-container">
+    <article className="article-detail-container">
+      <Link to="/blog" className="article-back">← 返回博客</Link>
       <div className="card">
         <div className="article-header">
           <h1>{article.title}</h1>
           {currentUser === author && (
             <div className="article-actions">
-              <Link to={`/edit/${article.id}`} style={{textDecoration: 'none', color: '#007bff'}}>编辑</Link>
+              <Link to={`/edit/${article.id}`} className="article-back">编辑</Link>
               <button onClick={handleDelete} style={{background: '#dc3545', padding: '5px 10px', fontSize: '14px', width: 'auto'}}>删除</button>
             </div>
           )}
@@ -59,7 +67,7 @@ function ArticleDetail() {
           </Markdown>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
