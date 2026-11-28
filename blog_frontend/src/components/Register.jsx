@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button, Notice } from './ui';
 import { register } from '../api';
 import { useNavigate, Link } from 'react-router-dom';
 
@@ -26,190 +27,18 @@ function Register() {
   };
 
   return (
-    <div style={{
-      minHeight: '80vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem 1rem'
-    }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '440px',
-        background: 'var(--bg-main)',
-        border: '1px solid var(--border)',
-        borderRadius: '16px',
-        padding: '2.5rem 2rem',
-        boxShadow: 'var(--shadow)',
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '4px',
-          background: 'var(--primary-gradient)'
-        }}></div>
-
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <h2 style={{
-            fontSize: '1.875rem',
-            fontWeight: 700,
-            background: 'var(--primary-gradient)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            marginBottom: '0.5rem'
-          }}>
-            创建账号
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-            加入我们的博客社区
-          </p>
-        </div>
-
-        {error && (
-          <div className="error-message">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: 'var(--text-primary)',
-              fontWeight: 600,
-              fontSize: '0.9rem'
-            }}>
-              用户名
-            </label>
-            <input
-              type="text"
-              placeholder="选择一个用户名"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-              disabled={isLoading}
-              style={{
-                width: '100%',
-                padding: '0.875rem 1rem',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '1rem',
-                transition: 'var(--transition)',
-                background: 'var(--bg-main)'
-              }}
-            />
-          </div>
-
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: 'var(--text-primary)',
-              fontWeight: 600,
-              fontSize: '0.9rem'
-            }}>
-              密码
-            </label>
-            <input
-              type="password"
-              placeholder="创建一个密码"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              disabled={isLoading}
-              style={{
-                width: '100%',
-                padding: '0.875rem 1rem',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '1rem',
-                transition: 'var(--transition)',
-                background: 'var(--bg-main)'
-              }}
-            />
-          </div>
-
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: 'var(--text-primary)',
-              fontWeight: 600,
-              fontSize: '0.9rem'
-            }}>
-              头像链接
-              <span style={{ 
-                fontWeight: 400, 
-                color: 'var(--text-secondary)',
-                fontSize: '0.85rem',
-                marginLeft: '0.5rem'
-              }}>
-                (可选)
-              </span>
-            </label>
-            <input
-              type="text"
-              placeholder="粘贴头像图片链接"
-              value={avatar}
-              onChange={(e) => setAvatar(e.target.value)}
-              disabled={isLoading}
-              style={{
-                width: '100%',
-                padding: '0.875rem 1rem',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '1rem',
-                transition: 'var(--transition)',
-                background: 'var(--bg-main)'
-              }}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            style={{
-              width: '100%',
-              padding: '0.875rem',
-              background: isLoading ? 'var(--primary-light)' : 'var(--primary)',
-              color: 'white',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '1rem',
-              fontWeight: 600,
-              cursor: isLoading ? 'not-allowed' : 'pointer',
-              transition: 'var(--transition)',
-              opacity: isLoading ? 0.7 : 1,
-              boxShadow: '0 4px 12px rgba(254, 44, 85, 0.3)'
-            }}
-          >
-            {isLoading ? '注册中...' : '注册'}
-          </button>
+    <div className="auth-page">
+      <section className="auth-panel">
+        <div className="auth-heading"><h1>创建账号</h1><p>创建你的 MyBlog 账号</p></div>
+        {error && <Notice>{error}</Notice>}
+        <form onSubmit={handleSubmit} className="ui-form">
+          <label className="ui-field" htmlFor="auth-username">用户名<input id="auth-username" name="username" autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} required disabled={isLoading} placeholder="输入用户名"/></label>
+          <label className="ui-field" htmlFor="auth-password">密码<input id="auth-password" name="password" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isLoading} placeholder="输入密码"/></label>
+          <label className="ui-field" htmlFor="auth-avatar">头像链接（可选）<input id="auth-avatar" name="avatar" value={avatar} onChange={e => setAvatar(e.target.value)} disabled={isLoading} placeholder="粘贴头像图片链接"/></label>
+          <Button type="submit" busy={isLoading} className="ui-full">注册</Button>
         </form>
-
-        <div style={{
-          textAlign: 'center',
-          marginTop: '1.5rem',
-          paddingTop: '1.5rem',
-          borderTop: '1px solid var(--border)',
-          color: 'var(--text-secondary)',
-          fontSize: '0.95rem'
-        }}>
-          已有账号？{' '}
-          <Link to="/login" style={{
-            color: 'var(--primary)',
-            fontWeight: 600,
-            textDecoration: 'none'
-          }}>
-            立即登录
-          </Link>
-        </div>
-      </div>
+        <p className="auth-footer">已有账号？ <Link to="/login">立即登录</Link></p>
+      </section>
     </div>
   );
 }

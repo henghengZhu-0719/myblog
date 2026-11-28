@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Notice, ConfirmDialog } from './ui';
 import { useNavigate } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   ArrowLeft,
+  Maximize2,
+  Minimize2,
   Bold,
   Italic,
   Heading2,
@@ -45,9 +48,33 @@ function ArticleEditor({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [draftStatus, setDraftStatus] = useState('');
 
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)');
+    const handleResize = () => { if (mq.matches) setViewMode(v => v === 'split' ? 'edit' : v); };
+    mq.addEventListener('change', handleResize);
+    return () => mq.removeEventListener('change', handleResize);
+  }, []);
+
   const textareaRef = useRef(null);
+  const selection = useRef({ start: 0, end: 0 });
+  const latestContent = useRef(content);
+  latestContent.current = content;
+  const rememberSelection = () => {
+    const el = textareaRef.current;
+    if (el) selection.current = { start: el.selectionStart, end: el.selectionEnd };
+  };
+  useEffect(() => {
+    if (!expanded) return;
+    const old = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const key = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setExpanded(false); };
+    window.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = old; window.removeEventListener('keydown', key); };
+  }, [expanded]);
   const inlineImageInputRef = useRef(null);
   const coverImageInputRef = useRef(null);
 
@@ -96,34 +123,35 @@ function ArticleEditor({
   const charCount = content.replace(/\s+/g, '').length;
   const readMinutes = Math.max(1, Math.ceil(charCount / 400));
 
-  const insertAtCursor = (before, after = '', placeholder = '') => {
-    const el = textareaRef.current;
-    if (!el) {
-      setContent((prev) => prev + before + placeholder + after);
-      return;
-    }
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = content.slice(start, end) || placeholder;
-    const nextContent = content.slice(0, start) + before + selected + after + content.slice(end);
+  const insertAtCursor = (before, after = '', placeholder = '', range = selection.current) => {
+    const current = latestContent.current;
+    const start = Math.min(range.start, current.length);
+    const end = Math.min(Math.max(start, range.end), current.length);
+    const selected = current.slice(start, end) || placeholder;
+    const nextContent = current.slice(0, start) + before + selected + after + current.slice(end);
+    latestContent.current = nextContent;
     setContent(nextContent);
-
+    if (viewMode === 'preview') setViewMode('edit');
+    const cursorStart = start + before.length;
+    const cursorEnd = cursorStart + selected.length;
+    selection.current = { start: cursorStart, end: cursorEnd };
     requestAnimationFrame(() => {
-      el.focus();
-      const cursorStart = start + before.length;
-      const cursorEnd = cursorStart + selected.length;
-      el.setSelectionRange(cursorStart, cursorEnd);
+      const el = textareaRef.current;
+      if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(cursorStart, cursorEnd); }
     });
   };
 
   const handleUploadInlineImage = async (file) => {
-    if (!file) return;
+    if (!file || uploadingImage) return;
+    const originalContent = latestContent.current;
+    const range = { ...selection.current };
     setUploadingImage(true);
     setNotice(null);
     try {
       const res = await uploadEditorImage(file);
       const url = res.data.url;
-      insertAtCursor(`\n![${file.name.replace(/\.[^.]+$/, '') || '图片'}](${url})\n`);
+      const target = originalContent === latestContent.current ? range : selection.current;
+      insertAtCursor(`\n![${file.name.replace(/\.[^.]+$/, '') || '图片'}](${url})\n`, '', '', { start: target.end, end: target.end });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -168,9 +196,10 @@ function ArticleEditor({
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Tab') {
+    if (e.nativeEvent?.isComposing) return;
+    if (e.key === 'Tab' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      insertAtCursor('  ');
+      insertAtCursor('  ', '', '', { start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd });
     } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
       e.preventDefault();
       insertAtCursor('**', '**', '加粗文字');
@@ -182,6 +211,7 @@ function ArticleEditor({
 
   const handleFormSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (submitting) return;
     if (!title.trim()) {
       setNotice({ type: 'error', text: '请输入文章标题' });
       return;
@@ -232,7 +262,8 @@ function ArticleEditor({
   ];
 
   return (
-    <div className="editor-shell">
+    <div className={`editor-shell${expanded ? " editor-expanded" : ""}`}>
+      <ConfirmDialog open={clearOpen} onClose={() => setClearOpen(false)} onConfirm={() => { clearDraft(); setClearOpen(false); }} title="清空草稿？" description="当前标题、正文和封面将被清空，此操作无法撤销。" confirmLabel="清空草稿"/>
       {/* 顶部吸顶操作栏 */}
       <div className="editor-header">
         <button
@@ -247,6 +278,7 @@ function ArticleEditor({
 
         <input
           type="text"
+          aria-label="文章标题"
           className="editor-title-input"
           placeholder="请输入文章标题..."
           value={title}
@@ -255,6 +287,7 @@ function ArticleEditor({
         />
 
         <div className="editor-header-actions">
+          <button type="button" className="editor-back-btn editor-expand-btn" aria-label={expanded ? "退出全屏" : "全屏编辑"} aria-pressed={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? <Minimize2 size={18}/> : <Maximize2 size={18}/>}</button>
           <div className="editor-stats">
             <span>{charCount} 字</span>
             <span>·</span>
@@ -273,7 +306,7 @@ function ArticleEditor({
             <button
               type="button"
               className="editor-ghost-btn"
-              onClick={clearDraft}
+              onClick={() => setClearOpen(true)}
               title="清空草稿"
             >
               清空
@@ -293,17 +326,7 @@ function ArticleEditor({
       </div>
 
       {/* 错误或状态提示条 */}
-      {notice && (
-        <div className={`editor-notice ${notice.type}`}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <AlertCircle size={16} />
-            {notice.text}
-          </span>
-          <button type="button" onClick={() => setNotice(null)} className="editor-notice-close">
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      {notice && <Notice kind={notice.type} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
 
       {/* 工具栏 + 视图切换 */}
       <div className="editor-toolbar">
@@ -314,6 +337,9 @@ function ArticleEditor({
               type="button"
               className="editor-tool-btn"
               title={label}
+              aria-label={label}
+              onPointerDown={rememberSelection}
+              onMouseDown={e => e.preventDefault()}
               onClick={action}
             >
               <Icon size={16} />
@@ -326,6 +352,7 @@ function ArticleEditor({
             type="button"
             className="editor-tool-btn editor-tool-btn-text"
             title="上传并插入本地图片（也支持直接在编辑区 Ctrl+V 粘贴截图）"
+            onPointerDown={rememberSelection}
             onClick={() => inlineImageInputRef.current?.click()}
             disabled={uploadingImage}
           >
@@ -349,6 +376,7 @@ function ArticleEditor({
           <button
             type="button"
             className={viewMode === 'edit' ? 'active' : ''}
+            aria-pressed={viewMode === 'edit'}
             onClick={() => setViewMode('edit')}
           >
             <PenLine size={14} /> 编辑
@@ -356,6 +384,7 @@ function ArticleEditor({
           <button
             type="button"
             className={`editor-split-tab ${viewMode === 'split' ? 'active' : ''}`}
+            aria-pressed={viewMode === 'split'}
             onClick={() => setViewMode('split')}
           >
             <Columns2 size={14} /> 分屏
@@ -363,6 +392,7 @@ function ArticleEditor({
           <button
             type="button"
             className={viewMode === 'preview' ? 'active' : ''}
+            aria-pressed={viewMode === 'preview'}
             onClick={() => setViewMode('preview')}
           >
             <Eye size={14} /> 预览
@@ -377,9 +407,12 @@ function ArticleEditor({
             <textarea
               ref={textareaRef}
               className="editor-textarea"
+              aria-label="Markdown 正文"
+              onSelect={rememberSelection}
+              onBlur={rememberSelection}
               placeholder="开始用 Markdown 创作...&#10;&#10;支持快捷键：⌘/Ctrl+B 加粗，Tab 缩进，直接粘贴截图自动上传，⌘/Ctrl+Enter 发布"
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => { latestContent.current = e.target.value; setContent(e.target.value); rememberSelection(); }}
               onPaste={handlePaste}
               onKeyDown={handleKeyDown}
             />
@@ -524,7 +557,7 @@ function ArticleEditor({
           min-width: 120px;
         }
         .editor-title-input:focus {
-          outline: none;
+          outline: 2px solid var(--primary); outline-offset: -2px;
         }
         .editor-header-actions {
           display: flex;
@@ -544,7 +577,7 @@ function ArticleEditor({
           display: inline-flex;
           align-items: center;
           gap: 3px;
-          color: #1e7e34;
+          color: var(--success-text);
         }
         .editor-ghost-btn {
           width: auto;
@@ -559,14 +592,14 @@ function ArticleEditor({
         .editor-ghost-btn:hover {
           color: var(--primary);
           border-color: var(--primary);
-          background: rgba(254, 44, 85, 0.06);
+          background: var(--accent-soft);
         }
         .editor-submit-btn {
           width: auto;
           margin: 0;
           padding: 0.55rem 1.25rem;
-          background: var(--primary);
-          color: #fff;
+          background: var(--action-bg);
+          color: var(--on-action);
           border: none;
           border-radius: 8px;
           font-size: 0.92rem;
@@ -577,9 +610,9 @@ function ArticleEditor({
           white-space: nowrap;
         }
         .editor-submit-btn:hover:not(:disabled) {
-          background: var(--primary-light);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(254, 44, 85, 0.28);
+          background: var(--action-hover);
+          transform: none;
+          box-shadow: none;
         }
         .editor-submit-btn:disabled {
           opacity: 0.65;
@@ -594,8 +627,8 @@ function ArticleEditor({
           border-bottom: 1px solid var(--border);
         }
         .editor-notice.error {
-          background: rgba(220, 53, 69, 0.1);
-          color: #b02a37;
+          background: var(--danger-bg);
+          color: var(--danger-text);
         }
         .editor-notice-close {
           width: auto;
@@ -670,13 +703,13 @@ function ArticleEditor({
           gap: 4px;
         }
         .editor-mode-switch button.active {
-          background: var(--primary);
-          color: #fff;
+          background: var(--action-bg);
+          color: var(--on-action);
         }
         .editor-workspace {
           display: grid;
-          min-height: 62vh;
-          max-height: 70vh;
+          min-height: 50dvh;
+          max-height: 70dvh;
         }
         .editor-workspace.mode-split {
           grid-template-columns: 1fr 1fr;
@@ -712,7 +745,7 @@ function ArticleEditor({
           box-shadow: none !important;
         }
         .editor-textarea:focus {
-          outline: none;
+          outline: 2px solid var(--primary); outline-offset: -2px;
         }
         .editor-pane-preview {
           padding: 1.25rem 1.75rem;
@@ -752,8 +785,8 @@ function ArticleEditor({
           font-size: 0.75rem;
           padding: 0.1rem 0.5rem;
           border-radius: 999px;
-          background: rgba(40, 167, 69, 0.12);
-          color: #1e7e34;
+          background: var(--success-bg);
+          color: var(--success-text);
         }
         .editor-cover-content {
           padding: 0 1.25rem 1rem;
@@ -795,8 +828,8 @@ function ArticleEditor({
           width: auto;
           margin: 0;
           padding: 0.6rem;
-          background: rgba(220, 53, 69, 0.1);
-          color: #b02a37;
+          background: var(--danger-bg);
+          color: var(--danger-text);
           border: none;
           border-radius: 8px;
           display: inline-flex;
@@ -825,6 +858,11 @@ function ArticleEditor({
           to { transform: rotate(360deg); }
         }
         @media (max-width: 900px) {
+          .editor-toolbar { flex-wrap: wrap; gap: 6px; }
+          .editor-toolbar-left { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; min-width: 0; }
+          .editor-toolbar-left button { flex-shrink: 0; min-width: 44px; }
+          .editor-workspace { max-height: none; min-height: 45dvh; }
+          .editor-pane-input textarea { min-height: 45dvh; padding: 1rem !important; }
           .editor-header {
             flex-wrap: wrap;
             padding: 0.75rem 1rem;

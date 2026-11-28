@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ChatInput from './ChatInput';
+import { Button, Notice, PageState } from './ui';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -8,9 +10,23 @@ function AIChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState(null);
   const messagesEndRef = useRef(null);
+  const followLatest = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  const onChatScroll = (e) => {
+    const el = e.currentTarget;
+    followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    setShowLatest(!followLatest.current);
+  };
+  const jumpLatest = () => {
+    followLatest.current = true;
+    setShowLatest(false);
+    const el = messagesEndRef.current?.closest('.chat-scroll');
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroller = messagesEndRef.current?.closest('.chat-scroll');
+    if (scroller && followLatest.current) scroller.scrollTop = scroller.scrollHeight;
   };
 
   useEffect(() => {
@@ -51,6 +67,8 @@ function AIChat() {
     const userMessage = input.trim();
     setInput('');
     setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    followLatest.current = true;
+    setShowLatest(false);
     setIsLoading(true);
 
     setMessages(prev => [...prev, { role: 'ai', content: '', events: [] }]);
@@ -144,26 +162,24 @@ function AIChat() {
   };
 
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '80vh' }}>
-      <h2 style={{ marginTop: 0, borderBottom: '1px solid #eee', paddingBottom: '10px' }}>AI 智能助手</h2>
+    <div className="card chat-shell">
+      <h2 className="chat-heading">深度研究</h2>
       
-      <div style={{ flex: 1, overflowY: 'auto', padding: '10px 0', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+      <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="对话消息">
         {messages.length === 0 ? (
-          <div style={{ textAlign: 'center', color: '#999', marginTop: '20px' }}>
-            有什么我可以帮你的吗？
-          </div>
+          <PageState title="开始一次研究" description="输入问题，让 AI 帮你查找和整理信息。"/>
         ) : (
           messages.map((msg, idx) => (
             <div key={idx}>
               {msg.role === 'user' ? (
                 <div style={{
                   alignSelf: 'flex-end',
-                  maxWidth: '80%',
-                  backgroundColor: '#007bff',
-                  color: 'white',
+                  maxWidth: '94%', overflowWrap: 'anywhere',
+                  backgroundColor: 'var(--action-bg)',
+                  color: 'var(--on-action)',
                   padding: '10px 15px',
                   borderRadius: '8px',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+                  boxShadow: 'none',
                   whiteSpace: 'pre-wrap',
                   marginLeft: 'auto',
                   marginBottom: '8px'
@@ -173,9 +189,9 @@ function AIChat() {
               ) : msg.role === 'error' ? (
                 <div style={{
                   alignSelf: 'flex-start',
-                  maxWidth: '80%',
-                  backgroundColor: '#f8d7da',
-                  color: '#721c24',
+                  maxWidth: '94%', overflowWrap: 'anywhere',
+                  backgroundColor: 'var(--danger-bg)',
+                  color: 'var(--danger-text)',
                   padding: '10px 15px',
                   borderRadius: '8px',
                   marginBottom: '8px'
@@ -183,7 +199,7 @@ function AIChat() {
                   {msg.content}
                 </div>
               ) : (
-                <div style={{ alignSelf: 'flex-start', maxWidth: '80%', marginBottom: '8px' }}>
+                <div style={{ alignSelf: 'flex-start', maxWidth: '94%', overflowWrap: 'anywhere', marginBottom: '8px' }}>
                   {msg.events && msg.events.map((evt, ei) => (
                     <div key={ei} style={{
                       display: 'flex',
@@ -193,9 +209,9 @@ function AIChat() {
                       marginBottom: '4px',
                       borderRadius: '6px',
                       fontSize: '13px',
-                      backgroundColor: evt.type === 'tool_start' ? '#fff3cd' : '#d1ecf1',
-                      color: evt.type === 'tool_start' ? '#856404' : '#0c5460',
-                      border: `1px solid ${evt.type === 'tool_start' ? '#ffc107' : '#17a2b8'}`
+                      backgroundColor: evt.type === 'tool_start' ? 'var(--warning-bg)' : 'var(--success-bg)',
+                      color: evt.type === 'tool_start' ? 'var(--warning-text)' : 'var(--success-text)',
+                      border: '1px solid var(--border)'
                     }}>
                       <span>{evt.type === 'tool_start' ? '🔧' : '✅'}</span>
                       <span>{evt.type === 'tool_start' ? `正在执行: ${evt.tool}` : `完成: ${evt.tool}`}</span>
@@ -203,11 +219,11 @@ function AIChat() {
                   ))}
                   {msg.content && (
                     <div style={{
-                      backgroundColor: '#f1f1f1',
-                      color: '#333',
+                      backgroundColor: 'var(--bg-card)',
+                      color: 'var(--text-primary)',
                       padding: '10px 15px',
                       borderRadius: '8px',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+                      boxShadow: 'none',
                       marginTop: msg.events && msg.events.length > 0 ? '8px' : 0
                     }}>
                       <div className="markdown-content" style={{ margin: 0 }}>
@@ -221,25 +237,19 @@ function AIChat() {
           ))
         )}
         {isLoading && (
-          <div style={{ alignSelf: 'flex-start', backgroundColor: '#f1f1f1', padding: '10px 15px', borderRadius: '8px', color: '#666' }}>
+          <div style={{ alignSelf: 'flex-start', backgroundColor: 'var(--bg-card)', padding: '10px 15px', borderRadius: '8px', color: 'var(--text-secondary)' }}>
             正在思考...
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
+        {showLatest && <button type="button" className="chat-latest secondary-button" onClick={jumpLatest}>回到最新消息 ↓</button>}
 
-      <form onSubmit={handleSend} style={{ display: 'flex', gap: '10px', marginTop: '15px', borderTop: '1px solid #eee', paddingTop: '15px' }}>
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="输入你的问题..."
-          style={{ margin: 0, flex: 1 }}
-          disabled={isLoading}
-        />
-        <button type="submit" disabled={isLoading || !input.trim()} style={{ width: 'auto', margin: 0, padding: '0 20px' }}>
+      <form onSubmit={handleSend} className="chat-composer">
+        <ChatInput value={input} onChange={setInput} label="研究问题" placeholder="输入你的问题…" disabled={isLoading}/>
+        <Button type="submit" busy={isLoading} disabled={!input.trim()}>
           发送
-        </button>
+        </Button>
       </form>
     </div>
   );

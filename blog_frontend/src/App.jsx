@@ -1,9 +1,9 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
-import { Sparkles, Bot, PenLine, FileText, Globe } from 'lucide-react';
+import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
-import ArticleList from './components/ArticleList';
+import ArticleList, { clearBlogSnapshot } from './components/ArticleList';
 import Publish from './components/Publish';
 import ArticleDetail from './components/ArticleDetail';
 import UserSearch from './components/UserSearch';
@@ -12,315 +12,107 @@ import ArticleEdit from './components/ArticleEdit';
 import AIChat from './components/AIChat';
 import CrawlerNote from './components/CrawlerNote';
 import Resume from './components/Resume';
+import { Modal, PageState } from './components/ui';
+import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
 
 function Navigation() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const token = localStorage.getItem('token');
-
-  return (
-    <nav>
-      <div className="nav-container">
-        <Link to="/blog" className="nav-brand">
-          <Sparkles size={18} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '6px' }} />
-          我的博客
-        </Link>
-
-        <div className="nav-right">
-          <Link to="/crawler-note" className="btn-chat" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Globe size={16} /> 网页转笔记
-          </Link>
-          <Link to="/ai" className="btn-chat" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Bot size={16} /> 深度研究
-          </Link>
-          <Link to="/resume" className="btn-resume" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <FileText size={16} /> 我的简历
-          </Link>
-
-          {token ? (
-            <Link to="/publish" className="btn-publish" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <PenLine size={16} /> 发布
-            </Link>
-          ) : (
-            <>
-              <Link to="/login" className="btn-login">
-                登录
-              </Link>
-              <Link to="/register" className="btn-register">
-                注册
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-      
-      <style>{`
-        .nav-container {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 0 1.5rem;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          min-height: 60px;
-          gap: 1rem;
-        }
-
-        .nav-brand {
-          font-size: 1.4rem;
-          font-weight: 700;
-          background: var(--primary-gradient);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          text-decoration: none;
-          transition: var(--transition);
-          padding: 0.5rem 0;
-          flex-shrink: 0;
-        }
-
-        .nav-brand:hover {
-          transform: scale(1.05);
-        }
-
-        .nav-right {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .btn-chat {
-          padding: 0.6rem 1rem;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          border-radius: var(--radius-sm);
-          color: white !important;
-          text-decoration: none;
-          font-weight: 500;
-          font-size: 0.9rem;
-          transition: var(--transition);
-          white-space: nowrap;
-        }
-
-        .btn-chat:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        }
-
-        .btn-resume {
-          padding: 0.6rem 1rem;
-          background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-          border-radius: var(--radius-sm);
-          color: white !important;
-          text-decoration: none;
-          font-weight: 500;
-          font-size: 0.9rem;
-          transition: var(--transition);
-          white-space: nowrap;
-        }
-
-        .btn-resume:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(245, 87, 108, 0.4);
-        }
-
-        .btn-publish {
-          padding: 0.6rem 1rem;
-          background: var(--primary);
-          border-radius: var(--radius-sm);
-          color: white !important;
-          text-decoration: none;
-          font-weight: 600;
-          font-size: 0.9rem;
-          transition: var(--transition);
-          white-space: nowrap;
-        }
-
-        .btn-publish:hover {
-          background: var(--primary-light);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(254, 44, 85, 0.3);
-        }
-
-        .dropdown {
-          position: relative;
-        }
-
-        .dropdown-btn {
-          padding: 0.6rem 1rem;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          color: var(--text-primary);
-          border-radius: var(--radius-sm);
-          cursor: pointer;
-          font-weight: 500;
-          font-size: 0.9rem;
-          transition: var(--transition);
-          white-space: nowrap;
-        }
-
-        .dropdown-btn:hover {
-          background: var(--bg-hover);
-          border-color: var(--primary);
-          color: var(--primary);
-        }
-
-        .dropdown-menu {
-          position: absolute;
-          top: calc(100% + 0.5rem);
-          right: 0;
-          background: var(--bg-main);
-          border-radius: var(--radius);
-          padding: 0.75rem;
-          min-width: 180px;
-          box-shadow: var(--shadow-hover);
-          border: 1px solid var(--border);
-          display: none;
-          z-index: 1000;
-        }
-
-        .dropdown-menu.active {
-          display: block;
-          animation: fadeIn 0.2s ease;
-        }
-
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .dropdown-item {
-          display: block;
-          padding: 0.75rem 1rem;
-          color: var(--text-primary);
-          text-decoration: none;
-          border-radius: var(--radius-sm);
-          transition: var(--transition);
-          font-size: 0.95rem;
-        }
-
-        .dropdown-item:hover {
-          background: rgba(254, 44, 85, 0.08);
-          color: var(--primary);
-        }
-
-        .dropdown-divider {
-          height: 1px;
-          background: var(--border);
-          margin: 0.5rem 0;
-        }
-
-        .dropdown-user {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 0.5rem 1rem;
-          color: var(--text-secondary);
-          font-size: 0.9rem;
-        }
-
-        .btn-logout-small {
-          padding: 0.3rem 0.75rem;
-          background: rgba(254, 44, 85, 0.08);
-          border: 1px solid rgba(254, 44, 85, 0.2);
-          color: var(--primary);
-          border-radius: 6px;
-          cursor: pointer;
-          font-weight: 500;
-          font-size: 0.85rem;
-          transition: var(--transition);
-        }
-
-        .btn-logout-small:hover {
-          background: var(--primary);
-          color: white;
-          border-color: var(--primary);
-        }
-
-        .btn-login {
-          padding: 0.6rem 1rem;
-          color: var(--primary);
-          text-decoration: none;
-          font-weight: 600;
-          border: 2px solid var(--primary);
-          border-radius: var(--radius-sm);
-          font-size: 0.9rem;
-          transition: var(--transition);
-          white-space: nowrap;
-        }
-
-        .btn-login:hover {
-          background: rgba(254, 44, 85, 0.08);
-        }
-
-        .btn-register {
-          padding: 0.6rem 1rem;
-          background: var(--primary);
-          color: white !important;
-          text-decoration: none;
-          font-weight: 600;
-          border-radius: var(--radius-sm);
-          font-size: 0.9rem;
-          transition: var(--transition);
-          white-space: nowrap;
-        }
-
-        .btn-register:hover {
-          background: var(--primary-light);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(254, 44, 85, 0.3);
-        }
-
-        /* 移动端适配 */
-        @media (max-width: 600px) {
-          .nav-container {
-            padding: 0 1rem;
-            gap: 0.5rem;
-          }
-
-          .nav-brand {
-            font-size: 1.2rem;
-          }
-
-          .nav-right {
-            gap: 0.4rem;
-          }
-
-          .btn-chat, .btn-resume, .btn-publish, .btn-login, .btn-register {
-            padding: 0.5rem 0.7rem;
-            font-size: 0.85rem;
-          }
-
-          .dropdown-btn {
-            padding: 0.5rem 0.7rem;
-            font-size: 0.85rem;
-          }
-
-          .dropdown-menu {
-            right: -0.5rem;
-            min-width: 160px;
-          }
-
-          .dropdown-item {
-            padding: 0.65rem 0.875rem;
-            font-size: 0.9rem;
-          }
-        }
-      `}</style>
-    </nav>
+  const [more, setMore] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(() => localStorage.getItem('myblog-sidebar') === 'compact');
+  React.useEffect(() => {
+    document.documentElement.classList.toggle('sidebar-compact', collapsed);
+    localStorage.setItem('myblog-sidebar', collapsed ? 'compact' : 'expanded');
+    return () => document.documentElement.classList.remove('sidebar-compact');
+  }, [collapsed]);
+  React.useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      const focused = document.activeElement;
+      const editing = focused && ['INPUT','TEXTAREA','SELECT'].includes(focused.tagName);
+      const keyboard = editing && vv.scale <= 1.05 && window.innerHeight - vv.height > 120;
+      document.documentElement.classList.toggle('keyboard-open', Boolean(keyboard));
+      document.documentElement.style.setProperty('--visible-height', vv.height + 'px');
+    };
+    vv.addEventListener('resize', sync);
+    document.addEventListener('focusin', sync);
+    document.addEventListener('focusout', sync);
+    sync();
+    return () => { vv.removeEventListener('resize', sync); document.removeEventListener('focusin', sync); document.removeEventListener('focusout', sync); document.documentElement.classList.remove('keyboard-open'); document.documentElement.style.removeProperty('--visible-height'); };
+  }, []);
+  React.useEffect(() => setMore(false), [location.pathname]);
+  React.useEffect(() => {
+    const mq = window.matchMedia('(min-width: 900px)');
+    const resize = () => { if (mq.matches) setMore(false); };
+    mq.addEventListener('change', resize);
+    return () => mq.removeEventListener('change', resize);
+  }, []);
+  const logout = () => {
+    clearBlogSnapshot();
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    setMore(false);
+    navigate('/login');
+  };
+  const links = [
+    { to: '/blog', label: '博客', Icon: BookOpen },
+    { to: '/crawler-note', label: '网页笔记', Icon: Globe },
+    { to: '/ai', label: '研究', Icon: Bot },
+    { to: token ? '/publish' : '/login', label: token ? '新建' : '登录', Icon: token ? PenLine : LogIn },
+  ];
+  const secondary = [
+    { to: '/resume', label: '个人简历', Icon: FileText },
+    { to: '/search', label: '搜索用户', Icon: Search },
+    ...(!token ? [{ to: '/register', label: '注册账号', Icon: UserPlus }] : []),
+  ];
+  const articleRoute = location.pathname.startsWith('/article/') || location.pathname.startsWith('/edit/');
+  const item = ({to, label, Icon}) => (
+    <NavLink key={to} to={to} title={label} aria-label={label} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) ? ' active' : '')}>
+      <Icon size={20} aria-hidden="true"/><span>{label}</span>
+    </NavLink>
   );
+  return <>
+    <header className="mobile-header">
+      <Link className="shell-brand" to="/blog">MyBlog</Link>
+      <Link className="shell-icon" to="/search" aria-label="搜索用户"><Search size={21}/></Link>
+    </header>
+    <aside className="desktop-sidebar">
+      <div className="sidebar-heading"><Link className="shell-brand" to="/blog" aria-label="MyBlog 首页"><span className="brand-full">MyBlog</span><span className="brand-compact">M</span></Link>
+      <button className="shell-icon" aria-label={collapsed ? '展开侧边栏' : '折叠侧边栏'} aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button></div>
+      <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}<InstallAction/></nav>
+      {token && <button className="shell-link shell-logout" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}
+    </aside>
+    <Modal id="mobile-more-menu" open={more} onClose={() => setMore(false)} title="更多功能">
+      <div className="ui-menu-list">{secondary.map(item)}<InstallAction/>
+      {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}</div>
+    </Modal>
+    <nav className="mobile-tabs" aria-label="移动端导航">
+      {links.map(item)}
+      <button className={'shell-link' + (more ? ' active' : '')} aria-expanded={more} aria-controls={more ? "mobile-more-menu" : undefined} onClick={() => setMore(v => !v)}><Menu size={20}/><span>更多</span></button>
+    </nav>
+  </>;
+}
+
+function RouteScroll() {
+  const { pathname } = useLocation();
+  React.useLayoutEffect(() => { if (pathname !== '/blog') window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+function Landing() {
+  return <Navigate replace to={localStorage.getItem('token') ? '/blog' : '/resume'} />;
 }
 
 function App() {
   return (
-    <Router>
+    <PwaProvider><Router>
+      <RouteScroll />
       <Navigation />
-      <div className="container">
+      <main className="container app-content">
         <Routes>
-          <Route path="/" element={localStorage.getItem('token') ? <ArticleList /> : <Resume />} />
+          <Route path="/" element={<Landing />} />
           <Route path="/blog" element={<ArticleList />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -332,9 +124,11 @@ function App() {
           <Route path="/user/:id" element={<UserHome />} />
           <Route path="/article/:id" element={<ArticleDetail />} />
           <Route path="/edit/:id" element={<ArticleEdit />} />
+          <Route path="*" element={<PageState title="页面不存在" description="该页面可能已经移动或删除。"><Link className="btn" to="/blog">返回博客</Link></PageState>} />
         </Routes>
-      </div>
-    </Router>
+      </main>
+      <UpdateBanner/>
+    </Router></PwaProvider>
   );
 }
 

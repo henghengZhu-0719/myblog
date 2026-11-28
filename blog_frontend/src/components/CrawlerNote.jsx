@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ChatInput from './ChatInput';
+import { Button, Notice, PageState } from './ui';
 import { Link } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Globe, Sparkles, Save, Send, Wrench, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Globe, Sparkles, Save, Send, Wrench, CheckCircle2 } from 'lucide-react';
 import { getCrawlerNoteStatus, extractWebpageNote } from '../api';
 
 function CrawlerNote() {
@@ -17,6 +19,19 @@ function CrawlerNote() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
   const messagesEndRef = useRef(null);
+  const followLatest = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  const onChatScroll = (e) => {
+    const el = e.currentTarget;
+    followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    setShowLatest(!followLatest.current);
+  };
+  const jumpLatest = () => {
+    followLatest.current = true;
+    setShowLatest(false);
+    const el = messagesEndRef.current?.closest('.chat-scroll');
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   const token = localStorage.getItem('token');
 
@@ -27,7 +42,8 @@ function CrawlerNote() {
   }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const scroller = messagesEndRef.current?.closest('.chat-scroll');
+    if (scroller && followLatest.current) scroller.scrollTop = scroller.scrollHeight;
   }, [messages, activeTool]);
 
   const sendAgentMessage = async (text) => {
@@ -43,6 +59,8 @@ function CrawlerNote() {
       { role: 'user', content: trimmed },
       { role: 'ai', content: '', savedArticles: [] },
     ]);
+    followLatest.current = true;
+    setShowLatest(false);
     setIsStreaming(true);
     setActiveTool(null);
 
@@ -186,7 +204,7 @@ function CrawlerNote() {
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
           请先登录账号，以便将抓取整理的笔记直接保存到你的博客文章库中。
         </p>
-        <Link to="/login" className="btn-publish" style={{ display: 'inline-block', padding: '0.6rem 1.5rem' }}>
+        <Link to="/login" className="btn" style={{ display: 'inline-block', padding: '0.6rem 1.5rem' }}>
           去登录
         </Link>
       </div>
@@ -206,8 +224,8 @@ function CrawlerNote() {
                 fontSize: '0.85rem',
                 padding: '0.3rem 0.75rem',
                 borderRadius: '999px',
-                background: status.llm_configured ? 'rgba(40,167,69,0.12)' : 'rgba(255,193,7,0.18)',
-                color: status.llm_configured ? '#1e7e34' : '#856404',
+                background: status.llm_configured ? 'var(--success-bg)' : 'var(--warning-bg)',
+                color: status.llm_configured ? 'var(--success-text)' : 'var(--warning-text)',
               }}
             >
               {status.llm_configured
@@ -220,6 +238,7 @@ function CrawlerNote() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <input
             type="url"
+            aria-label="网页链接"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="粘贴要抓取的网页链接，例如 https://example.com/article..."
@@ -228,20 +247,21 @@ function CrawlerNote() {
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <input
               type="text"
+              aria-label="自定义笔记标题"
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
               placeholder="自定义笔记标题（可选，留空自动提取）"
               style={{ margin: 0, flex: '1 1 220px' }}
             />
-            <button
+            <Button
               type="button"
               onClick={handleQuickAiSave}
               disabled={!urlInput.trim() || isStreaming}
               style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}
             >
               <Sparkles size={15} /> AI 提炼并存为笔记
-            </button>
-            <button
+            </Button>
+            <Button variant="secondary" busy={extracting}
               type="button"
               onClick={handleDirectExtractSave}
               disabled={!urlInput.trim() || extracting}
@@ -257,59 +277,36 @@ function CrawlerNote() {
               }}
             >
               <Save size={15} /> {extracting ? '抓取中...' : '直接抓取保存原文'}
-            </button>
+            </Button>
           </div>
         </div>
 
-        {extractNotice && (
-          <div
-            style={{
-              marginTop: '1rem',
-              padding: '0.75rem 1rem',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              background: extractNotice.type === 'success' ? 'rgba(40,167,69,0.1)' : 'rgba(220,53,69,0.1)',
-              color: extractNotice.type === 'success' ? '#1e7e34' : '#b02a37',
-            }}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              {extractNotice.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              {extractNotice.text}
-            </span>
-            {extractNotice.articleId && (
-              <Link to={`/article/${extractNotice.articleId}`} style={{ fontWeight: 600, color: 'var(--primary)' }}>
-                查看笔记 →
-              </Link>
-            )}
-          </div>
-        )}
+        {extractNotice && <Notice kind={extractNotice.type} onDismiss={() => setExtractNotice(null)}>
+          {extractNotice.text}
+          {extractNotice.articleId && <Link className="notice-link" to={`/article/${extractNotice.articleId}`}>查看笔记 →</Link>}
+        </Notice>}
       </div>
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '60vh', padding: '1.25rem' }}>
-        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem', paddingRight: '4px' }}>
+      <div className="card chat-shell note-chat-shell">
+        <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="笔记对话">
           {messages.length === 0 ? (
-            <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '3rem' }}>
-              在上方输入链接，或直接在下方发送指令（例如：「抓取 https://... 并整理成技术笔记保存」）
-            </div>
+            <PageState title="开始整理网页" description="在上方输入链接，或直接发送整理要求。"/>
           ) : (
             messages.map((msg, idx) => (
               <div
                 key={idx}
                 style={{
                   alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
+                  maxWidth: '94%', overflowWrap: 'anywhere',
                   padding: '0.85rem 1.1rem',
                   borderRadius: '12px',
                   background:
                     msg.role === 'user'
-                      ? 'var(--primary)'
+                      ? 'var(--action-bg)'
                       : msg.role === 'error'
-                      ? 'rgba(220,53,69,0.12)'
+                      ? 'var(--danger-bg)'
                       : 'var(--bg-card)',
-                  color: msg.role === 'user' ? '#fff' : msg.role === 'error' ? '#b02a37' : 'var(--text-primary)',
+                  color: msg.role === 'user' ? 'var(--on-action)' : msg.role === 'error' ? 'var(--danger-text)' : 'var(--text-primary)',
                   border: msg.role === 'user' ? 'none' : '1px solid var(--border)',
                 }}
               >
@@ -333,8 +330,8 @@ function CrawlerNote() {
                           gap: '5px',
                           padding: '0.3rem 0.7rem',
                           borderRadius: '6px',
-                          background: 'rgba(40,167,69,0.12)',
-                          color: '#1e7e34',
+                          background: 'var(--success-bg)',
+                          color: 'var(--success-text)',
                           textDecoration: 'none',
                           fontSize: '0.85rem',
                           fontWeight: 600,
@@ -356,16 +353,10 @@ function CrawlerNote() {
           )}
           <div ref={messagesEndRef} />
         </div>
+        {showLatest && <button type="button" className="chat-latest secondary-button" onClick={jumpLatest}>回到最新消息 ↓</button>}
 
-        <form onSubmit={handleChatSubmit} style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-          <input
-            type="text"
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            placeholder="输入网页链接或整理要求..."
-            disabled={isStreaming}
-            style={{ margin: 0, flex: 1 }}
-          />
+        <form onSubmit={handleChatSubmit} className="chat-composer">
+          <ChatInput value={chatInput} onChange={setChatInput} label="笔记整理要求" placeholder="输入网页链接或整理要求…" disabled={isStreaming}/>
           <button type="submit" disabled={isStreaming || !chatInput.trim()} style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Send size={15} /> 发送
           </button>

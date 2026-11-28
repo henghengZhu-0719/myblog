@@ -135,10 +135,7 @@ function Resume() {
           font-size: 2.2rem;
           font-weight: 700;
           margin: 0 0 0.75rem;
-          background: var(--primary-gradient);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
+          color: var(--text-primary);
         }
 
         .contact-row {
@@ -225,7 +222,7 @@ function Resume() {
         .honor-badge {
           display: inline-block;
           padding: 0.3rem 0.8rem;
-          background: rgba(254, 44, 85, 0.08);
+          background: var(--accent-soft);
           color: var(--primary);
           border-radius: 20px;
           font-size: 0.85rem;
@@ -329,24 +326,25 @@ function Resume() {
             padding: 0;
           }
           .personal-header {
-            border-bottom-color: #ccc;
+            border-bottom-color: var(--border);
           }
         }
 
         /* 移动端适配 */
         @media (max-width: 600px) {
           .resume-page {
-            padding: 0 0.5rem 2rem;
+            padding: 0 0 2rem;
           }
           .resume-content {
-            padding: 1.5rem 1.25rem;
+            padding: 1.25rem 1rem;
           }
           .name {
             font-size: 1.7rem;
           }
           .contact-row {
-            gap: 1rem;
+            gap: 0.5rem;
             font-size: 0.9rem;
+            overflow-wrap: anywhere;
           }
           .section-title {
             font-size: 1.1rem;
