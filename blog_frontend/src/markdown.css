@@ -62,7 +62,7 @@
 
 .markdown-content code {
   font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
-  background: rgba(175, 184, 193, 0.2);
+  background: var(--bg-card);
   padding: 0.2em 0.4em;
   border-radius: 3px;
   font-size: 85%;

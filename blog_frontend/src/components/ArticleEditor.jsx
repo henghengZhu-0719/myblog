@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Notice, ConfirmDialog } from './ui';
 import { useNavigate } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -45,6 +46,7 @@ function ArticleEditor({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [clearOpen, setClearOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState('');
 
   useEffect(() => {
@@ -189,6 +191,7 @@ function ArticleEditor({
 
   const handleFormSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (submitting) return;
     if (!title.trim()) {
       setNotice({ type: 'error', text: '请输入文章标题' });
       return;
@@ -240,6 +243,7 @@ function ArticleEditor({
 
   return (
     <div className="editor-shell">
+      <ConfirmDialog open={clearOpen} onClose={() => setClearOpen(false)} onConfirm={() => { clearDraft(); setClearOpen(false); }} title="清空草稿？" description="当前标题、正文和封面将被清空，此操作无法撤销。" confirmLabel="清空草稿"/>
       {/* 顶部吸顶操作栏 */}
       <div className="editor-header">
         <button
@@ -254,6 +258,7 @@ function ArticleEditor({
 
         <input
           type="text"
+          aria-label="文章标题"
           className="editor-title-input"
           placeholder="请输入文章标题..."
           value={title}
@@ -280,7 +285,7 @@ function ArticleEditor({
             <button
               type="button"
               className="editor-ghost-btn"
-              onClick={clearDraft}
+              onClick={() => setClearOpen(true)}
               title="清空草稿"
             >
               清空
@@ -300,17 +305,7 @@ function ArticleEditor({
       </div>
 
       {/* 错误或状态提示条 */}
-      {notice && (
-        <div className={`editor-notice ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <AlertCircle size={16} />
-            {notice.text}
-          </span>
-          <button type="button" onClick={() => setNotice(null)} className="editor-notice-close" aria-label="关闭提示">
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      {notice && <Notice kind={notice.type} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
 
       {/* 工具栏 + 视图切换 */}
       <div className="editor-toolbar">
@@ -321,6 +316,7 @@ function ArticleEditor({
               type="button"
               className="editor-tool-btn"
               title={label}
+              aria-label={label}
               onClick={action}
             >
               <Icon size={16} />
@@ -531,7 +527,7 @@ function ArticleEditor({
           min-width: 120px;
         }
         .editor-title-input:focus {
-          outline: none;
+          outline: 2px solid var(--primary); outline-offset: -2px;
         }
         .editor-header-actions {
           display: flex;
@@ -566,14 +562,14 @@ function ArticleEditor({
         .editor-ghost-btn:hover {
           color: var(--primary);
           border-color: var(--primary);
-          background: rgba(254, 44, 85, 0.06);
+          background: var(--accent-soft);
         }
         .editor-submit-btn {
           width: auto;
           margin: 0;
           padding: 0.55rem 1.25rem;
-          background: var(--primary);
-          color: #fff;
+          background: var(--action-bg);
+          color: var(--on-action);
           border: none;
           border-radius: 8px;
           font-size: 0.92rem;
@@ -584,9 +580,9 @@ function ArticleEditor({
           white-space: nowrap;
         }
         .editor-submit-btn:hover:not(:disabled) {
-          background: var(--primary-light);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(254, 44, 85, 0.28);
+          background: var(--action-hover);
+          transform: none;
+          box-shadow: none;
         }
         .editor-submit-btn:disabled {
           opacity: 0.65;
@@ -601,7 +597,7 @@ function ArticleEditor({
           border-bottom: 1px solid var(--border);
         }
         .editor-notice.error {
-          background: rgba(220, 53, 69, 0.1);
+          background: var(--danger-bg);
           color: var(--danger-text);
         }
         .editor-notice-close {
@@ -677,8 +673,8 @@ function ArticleEditor({
           gap: 4px;
         }
         .editor-mode-switch button.active {
-          background: var(--primary);
-          color: #fff;
+          background: var(--action-bg);
+          color: var(--on-action);
         }
         .editor-workspace {
           display: grid;
@@ -719,7 +715,7 @@ function ArticleEditor({
           box-shadow: none !important;
         }
         .editor-textarea:focus {
-          outline: none;
+          outline: 2px solid var(--primary); outline-offset: -2px;
         }
         .editor-pane-preview {
           padding: 1.25rem 1.75rem;
@@ -759,7 +755,7 @@ function ArticleEditor({
           font-size: 0.75rem;
           padding: 0.1rem 0.5rem;
           border-radius: 999px;
-          background: rgba(40, 167, 69, 0.12);
+          background: var(--success-bg);
           color: var(--success-text);
         }
         .editor-cover-content {
@@ -802,7 +798,7 @@ function ArticleEditor({
           width: auto;
           margin: 0;
           padding: 0.6rem;
-          background: rgba(220, 53, 69, 0.1);
+          background: var(--danger-bg);
           color: var(--danger-text);
           border: none;
           border-radius: 8px;

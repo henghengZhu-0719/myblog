@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Notice, PageState } from './ui';
 import { Link } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -202,7 +203,7 @@ function CrawlerNote() {
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
           请先登录账号，以便将抓取整理的笔记直接保存到你的博客文章库中。
         </p>
-        <Link to="/login" className="btn-publish" style={{ display: 'inline-block', padding: '0.6rem 1.5rem' }}>
+        <Link to="/login" className="btn" style={{ display: 'inline-block', padding: '0.6rem 1.5rem' }}>
           去登录
         </Link>
       </div>
@@ -236,6 +237,7 @@ function CrawlerNote() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <input
             type="url"
+            aria-label="网页链接"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="粘贴要抓取的网页链接，例如 https://example.com/article..."
@@ -244,6 +246,7 @@ function CrawlerNote() {
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <input
               type="text"
+              aria-label="自定义笔记标题"
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
               placeholder="自定义笔记标题（可选，留空自动提取）"
@@ -278,7 +281,7 @@ function CrawlerNote() {
         </div>
 
         {extractNotice && (
-          <div
+          <div role={extractNotice.type === 'error' ? 'alert' : 'status'}
             style={{
               marginTop: '1rem',
               padding: '0.75rem 1rem',
@@ -307,9 +310,7 @@ function CrawlerNote() {
       <div className="card chat-shell note-chat-shell">
         <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="笔记对话">
           {messages.length === 0 ? (
-            <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '3rem' }}>
-              在上方输入链接，或直接在下方发送指令（例如：「抓取 https://... 并整理成技术笔记保存」）
-            </div>
+            <PageState title="开始整理网页" description="在上方输入链接，或直接发送整理要求。"/>
           ) : (
             messages.map((msg, idx) => (
               <div
@@ -321,11 +322,11 @@ function CrawlerNote() {
                   borderRadius: '12px',
                   background:
                     msg.role === 'user'
-                      ? 'var(--primary)'
+                      ? 'var(--action-bg)'
                       : msg.role === 'error'
                       ? 'var(--danger-bg)'
                       : 'var(--bg-card)',
-                  color: msg.role === 'user' ? '#fff' : msg.role === 'error' ? 'var(--danger-text)' : 'var(--text-primary)',
+                  color: msg.role === 'user' ? 'var(--on-action)' : msg.role === 'error' ? 'var(--danger-text)' : 'var(--text-primary)',
                   border: msg.role === 'user' ? 'none' : '1px solid var(--border)',
                 }}
               >

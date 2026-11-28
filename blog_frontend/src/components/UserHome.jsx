@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Button, Notice, PageState } from './ui';
 import { useParams, Link } from 'react-router-dom';
 import { getUserById, getArticles } from '../api';
 
@@ -11,8 +12,13 @@ function UserHome() {
   const [articleTotal, setArticleTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [articleError, setArticleError] = useState('');
+  const [articlesLoading, setArticlesLoading] = useState(false);
 
   const fetchUserArticles = async (username, page) => {
+    setArticlesLoading(true);
+    setArticleError('');
     try {
       const articlesResponse = await getArticles(username, page, 10);
       const data = articlesResponse.data;
@@ -21,8 +27,8 @@ function UserHome() {
       setArticleTotalPage(data.total_page || 1);
       setArticlePage(page);
     } catch (err) {
-      console.error('Error fetching articles:', err);
-    }
+      setArticleError('文章加载失败，请重试。');
+    } finally { setArticlesLoading(false); }
   };
 
   useEffect(() => {
@@ -52,11 +58,11 @@ function UserHome() {
     if (id) {
       fetchUserData();
     }
-  }, [id]);
+  }, [id, retry]);
 
-  if (loading) return <div>加载中...</div>;
-  if (error) return <div className="error">{error}</div>;
-  if (!user) return <div>未找到用户</div>;
+  if (loading) return <PageState kind="loading" title="正在加载用户主页…"/>;
+  if (error) return <PageState kind="error" title={error}><Button onClick={() => setRetry(v => v + 1)}>重试</Button></PageState>;
+  if (!user) return <PageState title="未找到用户"/>;
 
   return (
     <div>
@@ -69,7 +75,7 @@ function UserHome() {
               style={{width: '80px', height: '80px', borderRadius: '50%', objectFit: 'cover'}} 
             />
           ) : (
-            <div style={{width: '80px', height: '80px', borderRadius: '50%', background: '#ccc', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', color: 'white'}}>
+            <div style={{width: '80px', height: '80px', borderRadius: '50%', background: 'var(--bg-hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', color: 'var(--text-primary)'}}>
               {user.username && user.username[0] ? user.username[0].toUpperCase() : '?'}
             </div>
           )}
@@ -85,14 +91,14 @@ function UserHome() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <button
                 onClick={() => fetchUserArticles(user.username, Math.max(1, articlePage - 1))}
-                disabled={articlePage <= 1}
+                disabled={articlesLoading || articlePage <= 1}
                 style={{ width: 'auto', marginBottom: 0, padding: '6px 10px' }}
               >
                 上一页
               </button>
               <button
                 onClick={() => fetchUserArticles(user.username, Math.min(articleTotalPage, articlePage + 1))}
-                disabled={articlePage >= articleTotalPage}
+                disabled={articlesLoading || articlePage >= articleTotalPage}
                 style={{ width: 'auto', marginBottom: 0, padding: '6px 10px' }}
               >
                 下一页
@@ -104,8 +110,9 @@ function UserHome() {
           </div>
         </div>
 
-        {articles.length === 0 ? (
-          <p>该用户暂无文章。</p>
+        {articleError && <Notice>{articleError} <Button variant="secondary" onClick={() => fetchUserArticles(user.username, articlePage)}>重试</Button></Notice>}
+        {articlesLoading ? <PageState kind="loading" title="正在加载文章…"/> : articleError ? null : articles.length === 0 ? (
+          <PageState title="该用户暂无文章"/>
         ) : (
           <div className="article-grid">
             {articles.map(article => (

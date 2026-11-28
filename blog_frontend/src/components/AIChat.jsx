@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { PageState } from './ui';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -165,9 +166,7 @@ function AIChat() {
       
       <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="对话消息">
         {messages.length === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '20px' }}>
-            有什么我可以帮你的吗？
-          </div>
+          <PageState title="开始一次研究" description="输入问题，让 AI 帮你查找和整理信息。"/>
         ) : (
           messages.map((msg, idx) => (
             <div key={idx}>
@@ -175,11 +174,11 @@ function AIChat() {
                 <div style={{
                   alignSelf: 'flex-end',
                   maxWidth: '94%', overflowWrap: 'anywhere',
-                  backgroundColor: 'var(--primary)',
-                  color: 'white',
+                  backgroundColor: 'var(--action-bg)',
+                  color: 'var(--on-action)',
                   padding: '10px 15px',
                   borderRadius: '8px',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+                  boxShadow: 'none',
                   whiteSpace: 'pre-wrap',
                   marginLeft: 'auto',
                   marginBottom: '8px'
@@ -211,7 +210,7 @@ function AIChat() {
                       fontSize: '13px',
                       backgroundColor: evt.type === 'tool_start' ? 'var(--warning-bg)' : 'var(--success-bg)',
                       color: evt.type === 'tool_start' ? 'var(--warning-text)' : 'var(--success-text)',
-                      border: `1px solid ${evt.type === 'tool_start' ? '#ffc107' : '#17a2b8'}`
+                      border: '1px solid var(--border)'
                     }}>
                       <span>{evt.type === 'tool_start' ? '🔧' : '✅'}</span>
                       <span>{evt.type === 'tool_start' ? `正在执行: ${evt.tool}` : `完成: ${evt.tool}`}</span>
@@ -223,7 +222,7 @@ function AIChat() {
                       color: 'var(--text-primary)',
                       padding: '10px 15px',
                       borderRadius: '8px',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+                      boxShadow: 'none',
                       marginTop: msg.events && msg.events.length > 0 ? '8px' : 0
                     }}>
                       <div className="markdown-content" style={{ margin: 0 }}>

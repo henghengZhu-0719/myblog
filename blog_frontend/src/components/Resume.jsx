@@ -135,10 +135,7 @@ function Resume() {
           font-size: 2.2rem;
           font-weight: 700;
           margin: 0 0 0.75rem;
-          background: var(--primary-gradient);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
+          color: var(--text-primary);
         }
 
         .contact-row {
@@ -225,7 +222,7 @@ function Resume() {
         .honor-badge {
           display: inline-block;
           padding: 0.3rem 0.8rem;
-          background: rgba(37, 99, 235, 0.08);
+          background: var(--accent-soft);
           color: var(--primary);
           border-radius: 20px;
           font-size: 0.85rem;

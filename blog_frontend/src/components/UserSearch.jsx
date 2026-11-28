@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button, Notice, PageState } from './ui';
 import { searchUsers } from '../api';
 import { Link } from 'react-router-dom';
 
@@ -13,7 +14,7 @@ function UserSearch() {
 
   const handleSearch = async (e, newPage = 1) => {
     if (e) e.preventDefault();
-    if (!searchname.trim()) return;
+    if (!searchname.trim() || loading) return;
 
     setLoading(true);
     setError('');
@@ -47,20 +48,21 @@ function UserSearch() {
             placeholder="输入用户名关键字..."
             value={searchname}
             onChange={(e) => setSearchname(e.target.value)}
-            style={{flex: 1, marginBottom: 0}}
+            aria-label="用户名关键词" style={{flex: 1, minWidth: 0, marginBottom: 0}}
           />
           <button type="submit" disabled={loading} style={{width: 'auto'}}>
             {loading ? '搜索中...' : '搜索'}
           </button>
         </form>
-        {error && <div className="error" style={{marginTop: '10px'}}>{error}</div>}
+        {error && <Notice>{error}</Notice>}
       </div>
 
-      {searched && (
+      {loading && <PageState kind="loading" title="正在搜索用户…"/>}
+      {searched && !loading && !error && (
         <div className="card">
           <h3>搜索结果</h3>
           {users.length === 0 ? (
-            <p>未找到匹配的用户。</p>
+            <PageState title="未找到匹配的用户" description="试试其他关键词。"/>
           ) : (
             <div>
               {users.map(user => (
@@ -69,38 +71,38 @@ function UserSearch() {
                   justifyContent: 'space-between', 
                   alignItems: 'center', 
                   padding: '15px 0', 
-                  borderBottom: '1px solid #eee'
+                  borderBottom: '1px solid var(--border)'
                 }}>
-                  <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, overflowWrap: 'anywhere'}}>
                     <div style={{
                       width: '50px', 
                       height: '50px', 
                       borderRadius: '50%', 
-                      background: '#ccc', 
+                      background: 'var(--bg-hover)', 
                       display: 'flex', 
                       alignItems: 'center', 
                       justifyContent: 'center',
-                      color: 'white',
+                      color: 'var(--text-primary)',
                       fontWeight: 'bold'
                     }}>
                       {user.username[0].toUpperCase()}
                     </div>
                     <div>
                       <h4 style={{margin: '0 0 5px 0'}}>
-                        <Link to={`/user/${user.id}`} style={{textDecoration: 'none', color: '#333'}}>
+                        <Link to={`/user/${user.id}`} style={{textDecoration: 'none', color: 'var(--text-primary)'}}>
                           {user.username}
                         </Link>
                       </h4>
-                      <small style={{color: '#666'}}>
+                      <small style={{color: 'var(--text-secondary)'}}>
                         加入时间: {new Date(user.create_time).toLocaleDateString()}
                       </small>
                     </div>
                   </div>
-                  <Link to={`/user/${user.id}`} className="button" style={{
+                  <Link to={`/user/${user.id}`} className="btn" style={{
                     padding: '5px 15px', 
                     fontSize: '14px', 
                     textDecoration: 'none',
-                    backgroundColor: '#007bff',
+                    backgroundColor: 'var(--action-bg)',
                     color: 'white',
                     borderRadius: '4px'
                   }}>
@@ -112,7 +114,7 @@ function UserSearch() {
           )}
 
           {users.length > 0 && (
-            <div style={{display: 'flex', justifyContent: 'center', gap: '10px', marginTop: '20px'}}>
+            <div style={{display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '20px'}}>
               <button 
                 onClick={() => handlePageChange(page - 1)} 
                 disabled={page <= 1 || loading}

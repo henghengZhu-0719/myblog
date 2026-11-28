@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { Button, Notice, PageState } from './ui';
 import { getArticles } from '../api';
 import { Link } from 'react-router-dom';
 import { PenLine, Eye, FileText, Loader2, Calendar } from 'lucide-react';
@@ -106,14 +107,7 @@ function ArticleList() {
   return (
     <div>
       {articles.length === 0 && !loading && !error ? (
-        <div className="card" style={{ textAlign: 'center', padding: '4rem 2rem' }}>
-          <FileText size={56} style={{ color: 'var(--text-secondary)', marginBottom: '1rem', opacity: 0.5 }} />
-          <h3 style={{ color: 'var(--text-primary)', marginBottom: '1rem' }}>还没有文章</h3>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>开始创作您的第一篇文章吧！</p>
-          <Link to="/publish" className="btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <PenLine size={16} /> 写文章
-          </Link>
-        </div>
+        <PageState title="还没有文章" description="开始创作你的第一篇文章吧。"><Link to="/publish" className="btn"><PenLine size={16}/> 写文章</Link></PageState>
       ) : (
         <div className="article-grid">
           {articles.map((article, index) => {
@@ -164,15 +158,11 @@ function ArticleList() {
         </div>
       )}
 
-      {error && <div className="empty-state" role="alert"><p>{error}</p><button onClick={() => loadArticles(page + 1)}>重新加载</button></div>}
+      {error && <PageState kind="error" title={error}><Button onClick={() => loadArticles(page + 1)}>重新加载</Button></PageState>}
       {!error && !loading && hasMore && <div className="load-more"><button className="secondary-button" onClick={() => loadArticles(page + 1)}>加载更多</button></div>}
       {/* 哨兵元素 + 加载状态 */}
       <div ref={sentinelRef} style={{ height: '1px' }} />
-      {loading && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem', color: 'var(--text-secondary)' }}>
-          <Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} />
-        </div>
-      )}
+      {loading && <PageState kind="loading" title="正在加载文章…"/>}
       {!hasMore && articles.length > 0 && (
         <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
           — 已经到底了 —
@@ -198,7 +188,7 @@ function ArticleList() {
           height: 100%;
         }
         .article-card:hover {
-          transform: translateY(-4px);
+          transform: none;
           box-shadow: var(--shadow-hover);
           border-color: var(--primary);
         }
@@ -217,13 +207,13 @@ function ArticleList() {
           transition: transform 0.35s ease;
         }
         .article-card:hover .article-card-cover img {
-          transform: scale(1.05);
+          transform: none;
         }
         .article-card-cover-placeholder {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: linear-gradient(135deg, rgba(102, 126, 234, 0.12) 0%, rgba(254, 44, 85, 0.1) 100%);
+          background: var(--bg-card);
           color: var(--text-secondary);
         }
         .article-card-body {
