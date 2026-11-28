@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Button, Notice, PageState } from './ui';
+import { Button, PageState } from './ui';
 import { getArticles } from '../api';
 import { Link } from 'react-router-dom';
-import { PenLine, Eye, FileText, Loader2, Calendar } from 'lucide-react';
+import { PenLine, Eye, Calendar } from 'lucide-react';
 
 const DEFAULT_COVER_URL = '/api/uploads/default-cover.jpg';
 
@@ -87,21 +87,7 @@ function ArticleList() {
   }, [hasMore, loading, error, username, page, loadArticles]);
 
   if (!username) {
-    return (
-      <div className="card" style={{ textAlign: 'center', padding: '4rem 2rem' }}>
-        <PenLine size={48} style={{ color: 'var(--primary)', marginBottom: '1rem' }} />
-        <h2 style={{
-          background: 'var(--primary-gradient)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          marginBottom: '1rem'
-        }}>
-          开始您的创作之旅
-        </h2>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>登录后即可查看和发布您的文章</p>
-        <Link to="/login" className="btn">立即登录</Link>
-      </div>
-    );
+    return <PageState title="登录后开始创作" description="查看和管理你的个人文章与笔记。"><Link to="/login" className="btn">立即登录</Link></PageState>;
   }
 
   return (

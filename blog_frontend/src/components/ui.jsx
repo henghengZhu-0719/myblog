@@ -21,7 +21,7 @@ export function PageState({ kind = 'empty', title, description, children }) {
     {children && <div className="ui-state-actions">{children}</div>}
   </div>;
 }
-export function Modal({ open, onClose, title, children, actions, busy = false, variant = 'sheet' }) {
+export function Modal({ id, open, onClose, title, children, actions, busy = false, variant = 'sheet' }) {
   const ref = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -37,7 +37,7 @@ export function Modal({ open, onClose, title, children, actions, busy = false, v
       if (active?.isConnected) active.focus({ preventScroll: true });
     };
   }, [open]);
-  return <dialog ref={ref} className={'ui-dialog ui-dialog-' + variant} aria-labelledby={titleId}
+  return <dialog id={id} ref={ref} className={'ui-dialog ui-dialog-' + variant} aria-labelledby={titleId}
     onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}
     onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
     <section className="ui-dialog-content">

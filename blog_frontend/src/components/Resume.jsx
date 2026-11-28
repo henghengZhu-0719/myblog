@@ -326,7 +326,7 @@ function Resume() {
             padding: 0;
           }
           .personal-header {
-            border-bottom-color: #ccc;
+            border-bottom-color: var(--border);
           }
         }
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Notice, PageState, ConfirmDialog } from './ui';
+import { Button, PageState, ConfirmDialog } from './ui';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getArticleDetail, deleteArticle } from '../api';
 import Markdown from 'react-markdown';

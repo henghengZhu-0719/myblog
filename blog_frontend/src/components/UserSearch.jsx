@@ -50,9 +50,9 @@ function UserSearch() {
             onChange={(e) => setSearchname(e.target.value)}
             aria-label="用户名关键词" style={{flex: 1, minWidth: 0, marginBottom: 0}}
           />
-          <button type="submit" disabled={loading} style={{width: 'auto'}}>
+          <Button type="submit" busy={loading} disabled={!searchname.trim()}>
             {loading ? '搜索中...' : '搜索'}
-          </button>
+          </Button>
         </form>
         {error && <Notice>{error}</Notice>}
       </div>
@@ -98,14 +98,7 @@ function UserSearch() {
                       </small>
                     </div>
                   </div>
-                  <Link to={`/user/${user.id}`} className="btn" style={{
-                    padding: '5px 15px', 
-                    fontSize: '14px', 
-                    textDecoration: 'none',
-                    backgroundColor: 'var(--action-bg)',
-                    color: 'white',
-                    borderRadius: '4px'
-                  }}>
+                  <Link to={`/user/${user.id}`} className="btn ui-compact-link">
                     查看主页
                   </Link>
                 </div>

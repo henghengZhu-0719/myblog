@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { BookOpen, Bot, PenLine, FileText, Globe, Menu, X, Search, LogOut, LogIn, UserPlus } from 'lucide-react';
+import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, LogOut, LogIn, UserPlus } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
 import ArticleList from './components/ArticleList';
@@ -12,14 +12,13 @@ import ArticleEdit from './components/ArticleEdit';
 import AIChat from './components/AIChat';
 import CrawlerNote from './components/CrawlerNote';
 import Resume from './components/Resume';
+import { Modal, PageState } from './components/ui';
 
 function Navigation() {
   const location = useLocation();
   const navigate = useNavigate();
   const token = localStorage.getItem('token');
   const [more, setMore] = React.useState(false);
-  const moreTrigger = React.useRef(null);
-  const sheet = React.useRef(null);
   React.useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -38,31 +37,11 @@ function Navigation() {
   }, []);
   React.useEffect(() => setMore(false), [location.pathname]);
   React.useEffect(() => {
-    if (!more) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    sheet.current?.querySelector('button, a')?.focus({ preventScroll: true });
-    const close = (e) => {
-      if (e.key === 'Escape') setMore(false);
-      if (e.key === 'Tab') {
-        const nodes = Array.from(sheet.current?.querySelectorAll('button, a[href]') || []);
-        if (!nodes.length) return;
-        const first = nodes[0], last = nodes[nodes.length - 1];
-        if (e.shiftKey && (document.activeElement === first || !sheet.current.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && (document.activeElement === last || !sheet.current.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
-      }
-    };
     const mq = window.matchMedia('(min-width: 900px)');
     const resize = () => { if (mq.matches) setMore(false); };
     mq.addEventListener('change', resize);
-    window.addEventListener('keydown', close);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', close);
-      mq.removeEventListener('change', resize);
-      moreTrigger.current?.focus({ preventScroll: true });
-    };
-  }, [more]);
+    return () => mq.removeEventListener('change', resize);
+  }, []);
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
@@ -96,17 +75,13 @@ function Navigation() {
       <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}</nav>
       {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/>退出登录</button>}
     </aside>
-    {more && <div className="mobile-more-layer">
-      <button className="shell-backdrop" aria-label="关闭更多菜单" onClick={() => setMore(false)}/>
-      <section ref={sheet} className="mobile-more" id="mobile-more-menu" role="dialog" aria-modal="true" aria-label="更多功能">
-        <div className="sheet-heading"><strong>更多功能</strong><button className="shell-icon" onClick={() => setMore(false)} aria-label="关闭"><X size={22}/></button></div>
-        {secondary.map(item)}
-        {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/>退出登录</button>}
-      </section>
-    </div>}
+    <Modal id="mobile-more-menu" open={more} onClose={() => setMore(false)} title="更多功能">
+      <div className="ui-menu-list">{secondary.map(item)}
+      {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/>退出登录</button>}</div>
+    </Modal>
     <nav className="mobile-tabs" aria-label="移动端导航">
       {links.map(item)}
-      <button ref={moreTrigger} className={'shell-link' + (more ? ' active' : '')} aria-expanded={more} aria-controls={more ? "mobile-more-menu" : undefined} onClick={() => setMore(v => !v)}><Menu size={20}/><span>更多</span></button>
+      <button className={'shell-link' + (more ? ' active' : '')} aria-expanded={more} aria-controls={more ? "mobile-more-menu" : undefined} onClick={() => setMore(v => !v)}><Menu size={20}/><span>更多</span></button>
     </nav>
   </>;
 }
@@ -140,7 +115,7 @@ function App() {
           <Route path="/user/:id" element={<UserHome />} />
           <Route path="/article/:id" element={<ArticleDetail />} />
           <Route path="/edit/:id" element={<ArticleEdit />} />
-          <Route path="*" element={<div className="empty-state"><h2>页面不存在</h2><Link className="btn" to="/blog">返回博客</Link></div>} />
+          <Route path="*" element={<PageState title="页面不存在" description="该页面可能已经移动或删除。"><Link className="btn" to="/blog">返回博客</Link></PageState>} />
         </Routes>
       </main>
     </Router>

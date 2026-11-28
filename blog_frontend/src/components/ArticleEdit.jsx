@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Notice, PageState } from './ui';
+import { Button, PageState } from './ui';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getArticleDetail, editArticle } from '../api';
 import ArticleEditor from './ArticleEditor';

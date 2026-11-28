@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { PageState } from './ui';
+import { Button, Notice, PageState } from './ui';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -254,9 +254,9 @@ function AIChat() {
           style={{ margin: 0, flex: 1 }}
           disabled={isLoading}
         />
-        <button type="submit" disabled={isLoading || !input.trim()} style={{ width: 'auto', margin: 0, padding: '0 20px' }}>
+        <Button type="submit" busy={isLoading} disabled={!input.trim()}>
           发送
-        </button>
+        </Button>
       </form>
     </div>
   );

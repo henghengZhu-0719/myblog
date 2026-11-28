@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Notice, PageState } from './ui';
+import { Button, Notice, PageState } from './ui';
 import { Link } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Globe, Sparkles, Save, Send, Wrench, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Globe, Sparkles, Save, Send, Wrench, CheckCircle2 } from 'lucide-react';
 import { getCrawlerNoteStatus, extractWebpageNote } from '../api';
 
 function CrawlerNote() {
@@ -252,15 +252,15 @@ function CrawlerNote() {
               placeholder="自定义笔记标题（可选，留空自动提取）"
               style={{ margin: 0, flex: '1 1 220px' }}
             />
-            <button
+            <Button
               type="button"
               onClick={handleQuickAiSave}
               disabled={!urlInput.trim() || isStreaming}
               style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}
             >
               <Sparkles size={15} /> AI 提炼并存为笔记
-            </button>
-            <button
+            </Button>
+            <Button variant="secondary" busy={extracting}
               type="button"
               onClick={handleDirectExtractSave}
               disabled={!urlInput.trim() || extracting}
@@ -276,35 +276,14 @@ function CrawlerNote() {
               }}
             >
               <Save size={15} /> {extracting ? '抓取中...' : '直接抓取保存原文'}
-            </button>
+            </Button>
           </div>
         </div>
 
-        {extractNotice && (
-          <div role={extractNotice.type === 'error' ? 'alert' : 'status'}
-            style={{
-              marginTop: '1rem',
-              padding: '0.75rem 1rem',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              background: extractNotice.type === 'success' ? 'var(--success-bg)' : 'var(--danger-bg)',
-              color: extractNotice.type === 'success' ? 'var(--success-text)' : 'var(--danger-text)',
-            }}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              {extractNotice.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              {extractNotice.text}
-            </span>
-            {extractNotice.articleId && (
-              <Link to={`/article/${extractNotice.articleId}`} style={{ fontWeight: 600, color: 'var(--primary)' }}>
-                查看笔记 →
-              </Link>
-            )}
-          </div>
-        )}
+        {extractNotice && <Notice kind={extractNotice.type} onDismiss={() => setExtractNotice(null)}>
+          {extractNotice.text}
+          {extractNotice.articleId && <Link className="notice-link" to={`/article/${extractNotice.articleId}`}>查看笔记 →</Link>}
+        </Notice>}
       </div>
 
       <div className="card chat-shell note-chat-shell">
