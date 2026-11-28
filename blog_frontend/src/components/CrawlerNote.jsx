@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ChatInput from './ChatInput';
 import { Button, Notice, PageState } from './ui';
 import { Link } from 'react-router-dom';
 import Markdown from 'react-markdown';
@@ -355,15 +356,7 @@ function CrawlerNote() {
         {showLatest && <button type="button" className="chat-latest secondary-button" onClick={jumpLatest}>回到最新消息 ↓</button>}
 
         <form onSubmit={handleChatSubmit} className="chat-composer">
-          <input
-            type="text"
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            aria-label="笔记整理要求"
-            placeholder="输入网页链接或整理要求..."
-            disabled={isStreaming}
-            style={{ margin: 0, flex: 1 }}
-          />
+          <ChatInput value={chatInput} onChange={setChatInput} label="笔记整理要求" placeholder="输入网页链接或整理要求…" disabled={isStreaming}/>
           <button type="submit" disabled={isStreaming || !chatInput.trim()} style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Send size={15} /> 发送
           </button>

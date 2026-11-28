@@ -5,6 +5,8 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   ArrowLeft,
+  Maximize2,
+  Minimize2,
   Bold,
   Italic,
   Heading2,
@@ -47,6 +49,7 @@ function ArticleEditor({
   const [uploadingCover, setUploadingCover] = useState(false);
   const [notice, setNotice] = useState(null);
   const [clearOpen, setClearOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [draftStatus, setDraftStatus] = useState('');
 
   useEffect(() => {
@@ -57,6 +60,21 @@ function ArticleEditor({
   }, []);
 
   const textareaRef = useRef(null);
+  const selection = useRef({ start: 0, end: 0 });
+  const latestContent = useRef(content);
+  latestContent.current = content;
+  const rememberSelection = () => {
+    const el = textareaRef.current;
+    if (el) selection.current = { start: el.selectionStart, end: el.selectionEnd };
+  };
+  useEffect(() => {
+    if (!expanded) return;
+    const old = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const key = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setExpanded(false); };
+    window.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = old; window.removeEventListener('keydown', key); };
+  }, [expanded]);
   const inlineImageInputRef = useRef(null);
   const coverImageInputRef = useRef(null);
 
@@ -105,34 +123,35 @@ function ArticleEditor({
   const charCount = content.replace(/\s+/g, '').length;
   const readMinutes = Math.max(1, Math.ceil(charCount / 400));
 
-  const insertAtCursor = (before, after = '', placeholder = '') => {
-    const el = textareaRef.current;
-    if (!el) {
-      setContent((prev) => prev + before + placeholder + after);
-      return;
-    }
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = content.slice(start, end) || placeholder;
-    const nextContent = content.slice(0, start) + before + selected + after + content.slice(end);
+  const insertAtCursor = (before, after = '', placeholder = '', range = selection.current) => {
+    const current = latestContent.current;
+    const start = Math.min(range.start, current.length);
+    const end = Math.min(Math.max(start, range.end), current.length);
+    const selected = current.slice(start, end) || placeholder;
+    const nextContent = current.slice(0, start) + before + selected + after + current.slice(end);
+    latestContent.current = nextContent;
     setContent(nextContent);
-
+    if (viewMode === 'preview') setViewMode('edit');
+    const cursorStart = start + before.length;
+    const cursorEnd = cursorStart + selected.length;
+    selection.current = { start: cursorStart, end: cursorEnd };
     requestAnimationFrame(() => {
-      el.focus();
-      const cursorStart = start + before.length;
-      const cursorEnd = cursorStart + selected.length;
-      el.setSelectionRange(cursorStart, cursorEnd);
+      const el = textareaRef.current;
+      if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(cursorStart, cursorEnd); }
     });
   };
 
   const handleUploadInlineImage = async (file) => {
-    if (!file) return;
+    if (!file || uploadingImage) return;
+    const originalContent = latestContent.current;
+    const range = { ...selection.current };
     setUploadingImage(true);
     setNotice(null);
     try {
       const res = await uploadEditorImage(file);
       const url = res.data.url;
-      insertAtCursor(`\n![${file.name.replace(/\.[^.]+$/, '') || '图片'}](${url})\n`);
+      const target = originalContent === latestContent.current ? range : selection.current;
+      insertAtCursor(`\n![${file.name.replace(/\.[^.]+$/, '') || '图片'}](${url})\n`, '', '', { start: target.end, end: target.end });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -177,9 +196,10 @@ function ArticleEditor({
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Tab') {
+    if (e.nativeEvent?.isComposing) return;
+    if (e.key === 'Tab' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      insertAtCursor('  ');
+      insertAtCursor('  ', '', '', { start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd });
     } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
       e.preventDefault();
       insertAtCursor('**', '**', '加粗文字');
@@ -242,7 +262,7 @@ function ArticleEditor({
   ];
 
   return (
-    <div className="editor-shell">
+    <div className={`editor-shell${expanded ? " editor-expanded" : ""}`}>
       <ConfirmDialog open={clearOpen} onClose={() => setClearOpen(false)} onConfirm={() => { clearDraft(); setClearOpen(false); }} title="清空草稿？" description="当前标题、正文和封面将被清空，此操作无法撤销。" confirmLabel="清空草稿"/>
       {/* 顶部吸顶操作栏 */}
       <div className="editor-header">
@@ -267,6 +287,7 @@ function ArticleEditor({
         />
 
         <div className="editor-header-actions">
+          <button type="button" className="editor-back-btn editor-expand-btn" aria-label={expanded ? "退出全屏" : "全屏编辑"} aria-pressed={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? <Minimize2 size={18}/> : <Maximize2 size={18}/>}</button>
           <div className="editor-stats">
             <span>{charCount} 字</span>
             <span>·</span>
@@ -317,6 +338,8 @@ function ArticleEditor({
               className="editor-tool-btn"
               title={label}
               aria-label={label}
+              onPointerDown={rememberSelection}
+              onMouseDown={e => e.preventDefault()}
               onClick={action}
             >
               <Icon size={16} />
@@ -329,6 +352,7 @@ function ArticleEditor({
             type="button"
             className="editor-tool-btn editor-tool-btn-text"
             title="上传并插入本地图片（也支持直接在编辑区 Ctrl+V 粘贴截图）"
+            onPointerDown={rememberSelection}
             onClick={() => inlineImageInputRef.current?.click()}
             disabled={uploadingImage}
           >
@@ -352,6 +376,7 @@ function ArticleEditor({
           <button
             type="button"
             className={viewMode === 'edit' ? 'active' : ''}
+            aria-pressed={viewMode === 'edit'}
             onClick={() => setViewMode('edit')}
           >
             <PenLine size={14} /> 编辑
@@ -359,6 +384,7 @@ function ArticleEditor({
           <button
             type="button"
             className={`editor-split-tab ${viewMode === 'split' ? 'active' : ''}`}
+            aria-pressed={viewMode === 'split'}
             onClick={() => setViewMode('split')}
           >
             <Columns2 size={14} /> 分屏
@@ -366,6 +392,7 @@ function ArticleEditor({
           <button
             type="button"
             className={viewMode === 'preview' ? 'active' : ''}
+            aria-pressed={viewMode === 'preview'}
             onClick={() => setViewMode('preview')}
           >
             <Eye size={14} /> 预览
@@ -380,9 +407,12 @@ function ArticleEditor({
             <textarea
               ref={textareaRef}
               className="editor-textarea"
+              aria-label="Markdown 正文"
+              onSelect={rememberSelection}
+              onBlur={rememberSelection}
               placeholder="开始用 Markdown 创作...&#10;&#10;支持快捷键：⌘/Ctrl+B 加粗，Tab 缩进，直接粘贴截图自动上传，⌘/Ctrl+Enter 发布"
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => { latestContent.current = e.target.value; setContent(e.target.value); rememberSelection(); }}
               onPaste={handlePaste}
               onKeyDown={handleKeyDown}
             />

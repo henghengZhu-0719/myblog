@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ChatInput from './ChatInput';
 import { Button, Notice, PageState } from './ui';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -245,15 +246,7 @@ function AIChat() {
         {showLatest && <button type="button" className="chat-latest secondary-button" onClick={jumpLatest}>回到最新消息 ↓</button>}
 
       <form onSubmit={handleSend} className="chat-composer">
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          aria-label="研究问题"
-          placeholder="输入你的问题..."
-          style={{ margin: 0, flex: 1 }}
-          disabled={isLoading}
-        />
+        <ChatInput value={input} onChange={setInput} label="研究问题" placeholder="输入你的问题…" disabled={isLoading}/>
         <Button type="submit" busy={isLoading} disabled={!input.trim()}>
           发送
         </Button>

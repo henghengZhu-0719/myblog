@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useLayoutEffect } from 'react';
 import { Button, PageState } from './ui';
 import { getArticles } from '../api';
-import { Link } from 'react-router-dom';
-import { PenLine, Eye, Calendar } from 'lucide-react';
+import { Link, useNavigationType, useLocation } from 'react-router-dom';
+import { PenLine, Eye, Calendar, Search, LayoutGrid, List, X } from 'lucide-react';
 
 const DEFAULT_COVER_URL = '/api/uploads/default-cover.jpg';
 
@@ -35,13 +35,25 @@ function getPlainExcerpt(content = '', title = '') {
   return text.slice(0, 120);
 }
 
+// Memory-only snapshot; never persist private article bodies to browser storage.
+let listSnapshot = null;
 function ArticleList() {
-  const [articles, setArticles] = useState([]);
-  const [page, setPage] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState('');
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const username = localStorage.getItem('username');
+  const restore = useRef(Boolean(listSnapshot && listSnapshot.username === username && (navigationType === 'POP' || location.state?.restoreBlog)));
+  const initial = restore.current ? listSnapshot : null;
+  const [query, setQuery] = useState(initial?.query || '');
+  const [layout, setLayout] = useState(() => localStorage.getItem('myblog-article-layout') || 'auto');
+  const [searchAll, setSearchAll] = useState(false);
+  const [searchProgress, setSearchProgress] = useState('');
+  const snapshot = useRef(null);
+  const restoreY = useRef(initial?.y || 0);
+  const [articles, setArticles] = useState(initial?.articles || []);
+  const [page, setPage] = useState(initial?.page || 0);
+  const [loading, setLoading] = useState(!initial);
+  const [hasMore, setHasMore] = useState(initial?.hasMore ?? true);
+  const [error, setError] = useState('');
   const sentinelRef = useRef(null);
   const busy = useRef(false);
   const generation = useRef(0);
@@ -69,6 +81,7 @@ function ArticleList() {
   useEffect(() => {
     generation.current += 1;
     busy.current = false;
+    if (restore.current) { restore.current = false; return () => { generation.current += 1; }; }
     setArticles([]);
     setPage(0);
     setHasMore(true);
@@ -78,25 +91,56 @@ function ArticleList() {
   }, [username, loadArticles]);
 
   useEffect(() => {
-    if (!hasMore || loading || error || !username || !sentinelRef.current || !('IntersectionObserver' in window)) return;
+    localStorage.setItem('myblog-article-layout', layout);
+  }, [layout]);
+  useLayoutEffect(() => {
+    snapshot.current = { username, articles, page, hasMore, query };
+  }, [username, articles, page, hasMore, query]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, restoreY.current);
+    const save = () => { if (snapshot.current) listSnapshot = { ...snapshot.current, y: window.scrollY }; };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => { window.removeEventListener('scroll', save); };
+  }, []);
+  const saveSnapshot = () => { if (snapshot.current) listSnapshot = { ...snapshot.current, y: window.scrollY }; };
+  useEffect(() => {
+    if (!searchAll) return;
+    if (error || !hasMore) { setSearchAll(false); setSearchProgress(''); return; }
+    if (!loading) {
+      setSearchProgress('正在搜索更多文章…');
+      loadArticles(page + 1);
+    }
+  }, [searchAll, error, hasMore, loading, page, loadArticles]);
+  const normalized = query.trim().toLocaleLowerCase();
+  const visibleArticles = normalized ? articles.filter(a => ((a.title || '') + ' ' + (a.content || '')).toLocaleLowerCase().includes(normalized)) : articles;
+
+  useEffect(() => {
+    if (normalized || !hasMore || loading || error || !username || !sentinelRef.current || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) loadArticles(page + 1);
     }, { rootMargin: '160px' });
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasMore, loading, error, username, page, loadArticles]);
+  }, [hasMore, loading, error, username, page, loadArticles, normalized]);
 
   if (!username) {
     return <PageState title="登录后开始创作" description="查看和管理你的个人文章与笔记。"><Link to="/login" className="btn">立即登录</Link></PageState>;
   }
 
   return (
-    <div>
+    <div className="blog-library">
+      <header className="library-heading"><div><h1>我的博客</h1><p>记录、整理和回顾你的知识。</p></div><Link className="btn library-create" to="/publish"><PenLine size={17}/> 新建</Link></header>
+      <div className="library-toolbar">
+        <div className="library-search"><Search size={19} aria-hidden="true"/><input type="search" aria-label="搜索文章标题与正文" value={query} onChange={e => { setQuery(e.target.value); setSearchAll(false); setSearchProgress(''); }} placeholder="搜索文章标题与正文…"/>{query && <button type="button" className="ui-icon-button" aria-label="清空搜索" onClick={() => { setQuery(''); setSearchAll(false); setSearchProgress(''); }}><X size={17}/></button>}</div>
+        <div className="library-layout" role="group" aria-label="文章显示方式">{[{id:'auto',label:'自动'},{id:'list',label:'列表',Icon:List},{id:'grid',label:'卡片',Icon:LayoutGrid}].map(({id,label,Icon}) => <button key={id} className={layout === id ? 'active' : ''} aria-pressed={layout === id} title={label} onClick={() => setLayout(id)}>{Icon && <Icon size={17}/>}<span>{label}</span></button>)}</div>
+      </div>
+      {normalized && <div className="library-search-status" role="status">已加载 {articles.length} 篇，匹配 {visibleArticles.length} 篇。{hasMore && '还有未搜索的文章。'} {hasMore && !searchAll && <button className="secondary-button" disabled={loading} onClick={() => setSearchAll(true)}>搜索剩余文章</button>}{searchAll && <button className="secondary-button" onClick={() => { setSearchAll(false); setSearchProgress(''); }}>停止搜索</button>} {searchProgress}</div>}
+      {normalized && visibleArticles.length === 0 && !loading && !error && <PageState title={hasMore ? '已加载文章中没有匹配项' : '未找到匹配文章'} description={hasMore ? '可继续搜索剩余文章。' : '试试其他关键词。'}/>}
       {articles.length === 0 && !loading && !error ? (
         <PageState title="还没有文章" description="开始创作你的第一篇文章吧。"><Link to="/publish" className="btn"><PenLine size={16}/> 写文章</Link></PageState>
       ) : (
-        <div className="article-grid">
-          {articles.map((article, index) => {
+        <div className={`article-grid library-layout-${layout}`}>
+          {visibleArticles.map((article) => {
             const excerpt = getPlainExcerpt(article.content, article.title);
             const dateStr = article.created_at
               ? new Date(article.created_at).toLocaleDateString('zh-CN')
@@ -106,7 +150,8 @@ function ArticleList() {
                 key={article.id}
                 to={`/article/${article.id}`}
                 className="article-card"
-                style={{ animation: `fadeInUp 0.5s ease ${(index % 10) * 0.05}s both`, textDecoration: 'none' }}
+                onClick={saveSnapshot}
+                style={{ textDecoration: 'none' }}
               >
                 <div className="article-card-cover">
                   <img
@@ -145,11 +190,11 @@ function ArticleList() {
       )}
 
       {error && <PageState kind="error" title={error}><Button onClick={() => loadArticles(page + 1)}>重新加载</Button></PageState>}
-      {!error && !loading && hasMore && <div className="load-more"><button className="secondary-button" onClick={() => loadArticles(page + 1)}>加载更多</button></div>}
+      {!normalized && !error && !loading && hasMore && <div className="load-more"><button className="secondary-button" onClick={() => loadArticles(page + 1)}>加载更多</button></div>}
       {/* 哨兵元素 + 加载状态 */}
       <div ref={sentinelRef} style={{ height: '1px' }} />
       {loading && <PageState kind="loading" title="正在加载文章…"/>}
-      {!hasMore && articles.length > 0 && (
+      {!normalized && !hasMore && articles.length > 0 && (
         <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
           — 已经到底了 —
         </div>

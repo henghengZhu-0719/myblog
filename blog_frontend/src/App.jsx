@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, LogOut, LogIn, UserPlus } from 'lucide-react';
+import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
 import ArticleList from './components/ArticleList';
@@ -19,6 +19,12 @@ function Navigation() {
   const navigate = useNavigate();
   const token = localStorage.getItem('token');
   const [more, setMore] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(() => localStorage.getItem('myblog-sidebar') === 'compact');
+  React.useEffect(() => {
+    document.documentElement.classList.toggle('sidebar-compact', collapsed);
+    localStorage.setItem('myblog-sidebar', collapsed ? 'compact' : 'expanded');
+    return () => document.documentElement.classList.remove('sidebar-compact');
+  }, [collapsed]);
   React.useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -61,7 +67,7 @@ function Navigation() {
   ];
   const articleRoute = location.pathname.startsWith('/article/') || location.pathname.startsWith('/edit/');
   const item = ({to, label, Icon}) => (
-    <NavLink key={to} to={to} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) ? ' active' : '')}>
+    <NavLink key={to} to={to} title={label} aria-label={label} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) ? ' active' : '')}>
       <Icon size={20} aria-hidden="true"/><span>{label}</span>
     </NavLink>
   );
@@ -71,13 +77,14 @@ function Navigation() {
       <Link className="shell-icon" to="/search" aria-label="搜索用户"><Search size={21}/></Link>
     </header>
     <aside className="desktop-sidebar">
-      <Link className="shell-brand" to="/blog">MyBlog</Link>
+      <div className="sidebar-heading"><Link className="shell-brand" to="/blog" aria-label="MyBlog 首页"><span className="brand-full">MyBlog</span><span className="brand-compact">M</span></Link>
+      <button className="shell-icon" aria-label={collapsed ? '展开侧边栏' : '折叠侧边栏'} aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button></div>
       <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}</nav>
-      {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/>退出登录</button>}
+      {token && <button className="shell-link shell-logout" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}
     </aside>
     <Modal id="mobile-more-menu" open={more} onClose={() => setMore(false)} title="更多功能">
       <div className="ui-menu-list">{secondary.map(item)}
-      {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/>退出登录</button>}</div>
+      {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}</div>
     </Modal>
     <nav className="mobile-tabs" aria-label="移动端导航">
       {links.map(item)}
@@ -88,7 +95,7 @@ function Navigation() {
 
 function RouteScroll() {
   const { pathname } = useLocation();
-  React.useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  React.useLayoutEffect(() => { if (pathname !== '/blog') window.scrollTo(0, 0); }, [pathname]);
   return null;
 }
 

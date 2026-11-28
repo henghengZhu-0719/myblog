@@ -44,7 +44,7 @@ function ArticleDetail() {
 
   return (
     <article className="article-detail-container">
-      <Link to="/blog" className="article-back">← 返回博客</Link>
+      <Link to="/blog" state={{ restoreBlog: true }} className="article-back">← 返回博客</Link>
       <div className="card">
         <div className="article-header">
           <h1>{article.title}</h1>
