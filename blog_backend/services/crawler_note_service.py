@@ -2,7 +2,7 @@
 专属爬虫 Agent 保存为笔记服务 (Crawler-to-Note Agent Service)
 
 迁移并重构自 MyWeb 的网页提取 + LangGraph ReAct Agent 方案：
-- 网页正文抓取：requests + BeautifulSoup（Mobile UA + 无关标签清理）
+- 网页正文抓取：curl_cffi + BeautifulSoup（Safari iOS 指纹 + 无关标签清理）
 - 智能整理与入库：LangGraph ReAct Agent + MemorySaver，将抓取内容整理为结构化 Markdown 笔记并直接写入本项目的 Article 表
 """
 
@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 from urllib.parse import urljoin, urlparse
 
-import requests
+from curl_cffi import requests
+from charset_normalizer import from_bytes
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from langchain_core.tools import tool
@@ -88,7 +89,6 @@ SYSTEM_PROMPT = """你是一个专属的「网页抓取与笔记整理」AI 助�
 def _download_image(
     img_url: str,
     referer: str,
-    user_agent: str,
 ) -> tuple[str, int] | None:
     """流式下载单张远程图片到本地 data/uploads/notes/，严格限制体积与总耗时。"""
     if not img_url or img_url.startswith("data:"):
@@ -99,15 +99,14 @@ def _download_image(
 
     deadline = time.monotonic() + IMAGE_DOWNLOAD_DEADLINE_SEC
     try:
-        with requests.get(
-            img_url,
+        with requests.Session(impersonate="safari_ios") as session, session.stream(
+            "GET", img_url,
             headers={
-                "User-Agent": user_agent,
                 "Referer": referer,
                 "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
             },
-            timeout=(4, 6),
-            stream=True,
+            timeout=(4, 8),
+            max_redirects=5,
         ) as resp:
             resp.raise_for_status()
 
@@ -123,7 +122,7 @@ def _download_image(
 
             chunks: list[bytes] = []
             total_size = 0
-            for chunk in resp.iter_content(chunk_size=65536):
+            for chunk in resp.iter_content():
                 if not chunk:
                     continue
                 total_size += len(chunk)
@@ -177,26 +176,25 @@ def fetch_webpage(
     max_images: int = MAX_IMAGES_PER_PAGE,
 ) -> dict[str, Any]:
     """提取网页标题、Markdown 正文，并并发将图片下载保存到本地目录。"""
-    user_agent = (
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
-        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
-        "Mobile/15E148 Safari/604.1"
-    )
     headers = {
-        "User-Agent": user_agent,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "zh-CN,zh;q=0.9",
-        "Connection": "keep-alive",
     }
 
     try:
-        with requests.Session() as session:
-            response = session.get(url, headers=headers, allow_redirects=True, timeout=15)
+        with requests.Session(impersonate="safari_ios") as session:
+            response = session.get(url, headers=headers, allow_redirects=True, max_redirects=5, timeout=15)
             response.raise_for_status()
-            if not response.encoding or response.encoding.lower() == "iso-8859-1":
-                response.encoding = response.apparent_encoding or "utf-8"
-
-            soup = BeautifulSoup(response.text, "html.parser")
+            declared = response.headers.get("Content-Type", "")
+            if "charset=" in declared.lower() and response.encoding.lower() not in ("iso-8859-1", "latin-1"):
+                html = response.text
+                soup = BeautifulSoup(html, "html.parser")
+            else:
+                soup = BeautifulSoup(response.content, "html.parser")
+                if not soup.original_encoding or soup.original_encoding.lower() in ("iso-8859-1", "windows-1252"):
+                    detected = from_bytes(response.content).best()
+                    if detected is not None:
+                        soup = BeautifulSoup(str(detected), "html.parser")
 
             # 微信公众号优先取 #activity-name 作为标题
             title = ""
@@ -245,7 +243,7 @@ def fetch_webpage(
                 worker_count = min(8, len(unique_urls))
                 pool = ThreadPoolExecutor(max_workers=worker_count)
                 future_to_url = {
-                    pool.submit(_download_image, u, response.url, user_agent): u
+                    pool.submit(_download_image, u, response.url): u
                     for u in unique_urls
                 }
                 try:
@@ -544,7 +542,7 @@ class CrawlerNoteService:
             "base_url": base_url or None,
             "tools": self._tool_names or base_tools,
             "features": [
-                "网页正文提取 (requests + BeautifulSoup)",
+                "网页正文提取 (curl_cffi + BeautifulSoup)",
                 "LangGraph ReAct Agent 智能提炼",
                 "自动保存 Markdown 笔记到博客文章库",
                 "SSE 流式输出与工具调用状态推送",

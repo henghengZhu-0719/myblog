@@ -47,6 +47,8 @@ colorama==0.4.6 ; sys_platform == 'win32'
     #   click
     #   loguru
     #   tqdm
+curl-cffi==0.11.4
+    # via blog
 cryptography==46.0.5
     # via
     #   blog
