@@ -8,9 +8,23 @@ function AIChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState(null);
   const messagesEndRef = useRef(null);
+  const followLatest = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  const onChatScroll = (e) => {
+    const el = e.currentTarget;
+    followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    setShowLatest(!followLatest.current);
+  };
+  const jumpLatest = () => {
+    followLatest.current = true;
+    setShowLatest(false);
+    const el = messagesEndRef.current?.closest('.chat-scroll');
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroller = messagesEndRef.current?.closest('.chat-scroll');
+    if (scroller && followLatest.current) scroller.scrollTop = scroller.scrollHeight;
   };
 
   useEffect(() => {
@@ -51,6 +65,8 @@ function AIChat() {
     const userMessage = input.trim();
     setInput('');
     setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    followLatest.current = true;
+    setShowLatest(false);
     setIsLoading(true);
 
     setMessages(prev => [...prev, { role: 'ai', content: '', events: [] }]);
@@ -147,7 +163,7 @@ function AIChat() {
     <div className="card chat-shell">
       <h2 className="chat-heading">深度研究</h2>
       
-      <div className="chat-scroll" role="log" aria-label="对话消息">
+      <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="对话消息">
         {messages.length === 0 ? (
           <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '20px' }}>
             有什么我可以帮你的吗？
@@ -174,8 +190,8 @@ function AIChat() {
                 <div style={{
                   alignSelf: 'flex-start',
                   maxWidth: '94%', overflowWrap: 'anywhere',
-                  backgroundColor: '#f8d7da',
-                  color: '#721c24',
+                  backgroundColor: 'var(--danger-bg)',
+                  color: 'var(--danger-text)',
                   padding: '10px 15px',
                   borderRadius: '8px',
                   marginBottom: '8px'
@@ -193,8 +209,8 @@ function AIChat() {
                       marginBottom: '4px',
                       borderRadius: '6px',
                       fontSize: '13px',
-                      backgroundColor: evt.type === 'tool_start' ? '#fff3cd' : '#d1ecf1',
-                      color: evt.type === 'tool_start' ? '#856404' : '#0c5460',
+                      backgroundColor: evt.type === 'tool_start' ? 'var(--warning-bg)' : 'var(--success-bg)',
+                      color: evt.type === 'tool_start' ? 'var(--warning-text)' : 'var(--success-text)',
                       border: `1px solid ${evt.type === 'tool_start' ? '#ffc107' : '#17a2b8'}`
                     }}>
                       <span>{evt.type === 'tool_start' ? '🔧' : '✅'}</span>
@@ -221,12 +237,13 @@ function AIChat() {
           ))
         )}
         {isLoading && (
-          <div style={{ alignSelf: 'flex-start', backgroundColor: 'var(--bg-card)', padding: '10px 15px', borderRadius: '8px', color: '#666' }}>
+          <div style={{ alignSelf: 'flex-start', backgroundColor: 'var(--bg-card)', padding: '10px 15px', borderRadius: '8px', color: 'var(--text-secondary)' }}>
             正在思考...
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
+        {showLatest && <button type="button" className="chat-latest secondary-button" onClick={jumpLatest}>回到最新消息 ↓</button>}
 
       <form onSubmit={handleSend} className="chat-composer">
         <input

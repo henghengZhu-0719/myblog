@@ -36,53 +36,54 @@ function getPlainExcerpt(content = '', title = '') {
 
 function ArticleList() {
   const [articles, setArticles] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalPage, setTotalPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(true);
+  const [error, setError] = useState('');
   const username = localStorage.getItem('username');
-  const observerRef = useRef(null);
   const sentinelRef = useRef(null);
+  const busy = useRef(false);
+  const generation = useRef(0);
 
-  const loadArticles = useCallback((pageNum) => {
-    if (!username || loading) return;
+  const loadArticles = useCallback(async (pageNum) => {
+    if (!username || busy.current) return;
+    const current = generation.current;
+    busy.current = true;
     setLoading(true);
-    getArticles(username, pageNum, 10)
-      .then(response => {
-        const data = response.data;
-        const newArticles = data.articles || [];
-        const tp = data.total_page || 1;
-        setArticles(prev => pageNum === 1 ? newArticles : [...prev, ...newArticles]);
-        setTotal(data.total || 0);
-        setTotalPage(tp);
-        setHasMore(pageNum < tp);
-      })
-      .catch(error => console.error('Error fetching articles:', error))
-      .finally(() => setLoading(false));
+    setError('');
+    try {
+      const { data } = await getArticles(username, pageNum, 10);
+      if (current !== generation.current) return;
+      const rows = data.articles || [];
+      setArticles(prev => pageNum === 1 ? rows : [...prev, ...rows.filter(row => !prev.some(existing => existing.id === row.id))]);
+      setPage(pageNum);
+      setHasMore(pageNum < (data.total_page || 1));
+    } catch {
+      if (current === generation.current) setError('文章加载失败，请重试。');
+    } finally {
+      if (current === generation.current) { busy.current = false; setLoading(false); }
+    }
   }, [username]);
 
   useEffect(() => {
-    loadArticles(1);
-  }, [username]);
+    generation.current += 1;
+    busy.current = false;
+    setArticles([]);
+    setPage(0);
+    setHasMore(true);
+    if (username) loadArticles(1);
+    else setLoading(false);
+    return () => { generation.current += 1; };
+  }, [username, loadArticles]);
 
   useEffect(() => {
-    if (!hasMore || loading) return;
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
-          setPage(prev => {
-            const next = prev + 1;
-            loadArticles(next);
-            return next;
-          });
-        }
-      },
-      { threshold: 0.1 }
-    );
-    if (sentinelRef.current) observerRef.current.observe(sentinelRef.current);
-    return () => observerRef.current?.disconnect();
-  }, [hasMore, loading, loadArticles]);
+    if (!hasMore || loading || error || !username || !sentinelRef.current || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) loadArticles(page + 1);
+    }, { rootMargin: '160px' });
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, loading, error, username, page, loadArticles]);
 
   if (!username) {
     return (
@@ -96,7 +97,7 @@ function ArticleList() {
         }}>
           开始您的创作之旅
         </h2>
-        <p style={{ color: '#666', marginBottom: '2rem' }}>登录后即可查看和发布您的文章</p>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>登录后即可查看和发布您的文章</p>
         <Link to="/login" className="btn">立即登录</Link>
       </div>
     );
@@ -104,11 +105,11 @@ function ArticleList() {
 
   return (
     <div>
-      {articles.length === 0 && !loading ? (
+      {articles.length === 0 && !loading && !error ? (
         <div className="card" style={{ textAlign: 'center', padding: '4rem 2rem' }}>
           <FileText size={56} style={{ color: 'var(--text-secondary)', marginBottom: '1rem', opacity: 0.5 }} />
-          <h3 style={{ color: '#2c3e50', marginBottom: '1rem' }}>还没有文章</h3>
-          <p style={{ color: '#666', marginBottom: '2rem' }}>开始创作您的第一篇文章吧！</p>
+          <h3 style={{ color: 'var(--text-primary)', marginBottom: '1rem' }}>还没有文章</h3>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>开始创作您的第一篇文章吧！</p>
           <Link to="/publish" className="btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <PenLine size={16} /> 写文章
           </Link>
@@ -163,6 +164,8 @@ function ArticleList() {
         </div>
       )}
 
+      {error && <div className="empty-state" role="alert"><p>{error}</p><button onClick={() => loadArticles(page + 1)}>重新加载</button></div>}
+      {!error && !loading && hasMore && <div className="load-more"><button className="secondary-button" onClick={() => loadArticles(page + 1)}>加载更多</button></div>}
       {/* 哨兵元素 + 加载状态 */}
       <div ref={sentinelRef} style={{ height: '1px' }} />
       {loading && (

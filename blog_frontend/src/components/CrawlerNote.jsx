@@ -17,6 +17,19 @@ function CrawlerNote() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
   const messagesEndRef = useRef(null);
+  const followLatest = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  const onChatScroll = (e) => {
+    const el = e.currentTarget;
+    followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    setShowLatest(!followLatest.current);
+  };
+  const jumpLatest = () => {
+    followLatest.current = true;
+    setShowLatest(false);
+    const el = messagesEndRef.current?.closest('.chat-scroll');
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   const token = localStorage.getItem('token');
 
@@ -27,7 +40,8 @@ function CrawlerNote() {
   }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const scroller = messagesEndRef.current?.closest('.chat-scroll');
+    if (scroller && followLatest.current) scroller.scrollTop = scroller.scrollHeight;
   }, [messages, activeTool]);
 
   const sendAgentMessage = async (text) => {
@@ -43,6 +57,8 @@ function CrawlerNote() {
       { role: 'user', content: trimmed },
       { role: 'ai', content: '', savedArticles: [] },
     ]);
+    followLatest.current = true;
+    setShowLatest(false);
     setIsStreaming(true);
     setActiveTool(null);
 
@@ -206,8 +222,8 @@ function CrawlerNote() {
                 fontSize: '0.85rem',
                 padding: '0.3rem 0.75rem',
                 borderRadius: '999px',
-                background: status.llm_configured ? 'rgba(40,167,69,0.12)' : 'rgba(255,193,7,0.18)',
-                color: status.llm_configured ? '#1e7e34' : '#856404',
+                background: status.llm_configured ? 'var(--success-bg)' : 'var(--warning-bg)',
+                color: status.llm_configured ? 'var(--success-text)' : 'var(--warning-text)',
               }}
             >
               {status.llm_configured
@@ -271,8 +287,8 @@ function CrawlerNote() {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '0.75rem',
-              background: extractNotice.type === 'success' ? 'rgba(40,167,69,0.1)' : 'rgba(220,53,69,0.1)',
-              color: extractNotice.type === 'success' ? '#1e7e34' : '#b02a37',
+              background: extractNotice.type === 'success' ? 'var(--success-bg)' : 'var(--danger-bg)',
+              color: extractNotice.type === 'success' ? 'var(--success-text)' : 'var(--danger-text)',
             }}
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -289,7 +305,7 @@ function CrawlerNote() {
       </div>
 
       <div className="card chat-shell note-chat-shell">
-        <div className="chat-scroll" role="log" aria-label="笔记对话">
+        <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="笔记对话">
           {messages.length === 0 ? (
             <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '3rem' }}>
               在上方输入链接，或直接在下方发送指令（例如：「抓取 https://... 并整理成技术笔记保存」）
@@ -307,9 +323,9 @@ function CrawlerNote() {
                     msg.role === 'user'
                       ? 'var(--primary)'
                       : msg.role === 'error'
-                      ? 'rgba(220,53,69,0.12)'
+                      ? 'var(--danger-bg)'
                       : 'var(--bg-card)',
-                  color: msg.role === 'user' ? '#fff' : msg.role === 'error' ? '#b02a37' : 'var(--text-primary)',
+                  color: msg.role === 'user' ? '#fff' : msg.role === 'error' ? 'var(--danger-text)' : 'var(--text-primary)',
                   border: msg.role === 'user' ? 'none' : '1px solid var(--border)',
                 }}
               >
@@ -333,8 +349,8 @@ function CrawlerNote() {
                           gap: '5px',
                           padding: '0.3rem 0.7rem',
                           borderRadius: '6px',
-                          background: 'rgba(40,167,69,0.12)',
-                          color: '#1e7e34',
+                          background: 'var(--success-bg)',
+                          color: 'var(--success-text)',
                           textDecoration: 'none',
                           fontSize: '0.85rem',
                           fontWeight: 600,
@@ -356,6 +372,7 @@ function CrawlerNote() {
           )}
           <div ref={messagesEndRef} />
         </div>
+        {showLatest && <button type="button" className="chat-latest secondary-button" onClick={jumpLatest}>回到最新消息 ↓</button>}
 
         <form onSubmit={handleChatSubmit} className="chat-composer">
           <input

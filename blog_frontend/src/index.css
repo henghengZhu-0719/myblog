@@ -532,3 +532,14 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
  .keyboard-open .chat-shell { height: max(220px, calc(var(--visible-height, 100dvh) - var(--header-height) - env(safe-area-inset-top) - 32px)); min-height: 220px; }
 }
 @media print { .desktop-sidebar, .mobile-header, .mobile-tabs, .mobile-more-layer { display: none !important; } .app-content { margin: 0; width: 100%; padding: 0; } :root { --bg-main: #fff; --bg-card: #fff; --text-primary: #111; --text-secondary: #444; --border: #ddd; --primary: #222; --primary-gradient: #222; } }
+
+:root { --success-bg: #e8f6ed; --success-text: #166534; --warning-bg: #fff5db; --warning-text: #854d0e; --danger-bg: #fce8eb; --danger-text: #a51d32; }
+@media (prefers-color-scheme: dark) { :root { --success-bg: #203c2c; --success-text: #a5e5b6; --warning-bg: #42361e; --warning-text: #f5d58a; --danger-bg: #442830; --danger-text: #ffadb9; } }
+.error-message { background: var(--danger-bg); color: var(--danger-text); border-color: transparent; }
+.success-message { background: var(--success-bg); color: var(--success-text); border-color: transparent; }
+.secondary-button { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); }
+.secondary-button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.load-more { display: flex; justify-content: center; padding: 12px; }
+.chat-latest { align-self: center; flex-shrink: 0; font-size: 13px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; }
+@media (hover: none) { .article-card:hover { transform: none; } }
