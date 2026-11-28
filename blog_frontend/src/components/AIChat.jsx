@@ -144,12 +144,12 @@ function AIChat() {
   };
 
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '80vh' }}>
-      <h2 style={{ marginTop: 0, borderBottom: '1px solid #eee', paddingBottom: '10px' }}>AI 智能助手</h2>
+    <div className="card chat-shell">
+      <h2 className="chat-heading">深度研究</h2>
       
-      <div style={{ flex: 1, overflowY: 'auto', padding: '10px 0', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+      <div className="chat-scroll" role="log" aria-label="对话消息">
         {messages.length === 0 ? (
-          <div style={{ textAlign: 'center', color: '#999', marginTop: '20px' }}>
+          <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '20px' }}>
             有什么我可以帮你的吗？
           </div>
         ) : (
@@ -158,8 +158,8 @@ function AIChat() {
               {msg.role === 'user' ? (
                 <div style={{
                   alignSelf: 'flex-end',
-                  maxWidth: '80%',
-                  backgroundColor: '#007bff',
+                  maxWidth: '94%', overflowWrap: 'anywhere',
+                  backgroundColor: 'var(--primary)',
                   color: 'white',
                   padding: '10px 15px',
                   borderRadius: '8px',
@@ -173,7 +173,7 @@ function AIChat() {
               ) : msg.role === 'error' ? (
                 <div style={{
                   alignSelf: 'flex-start',
-                  maxWidth: '80%',
+                  maxWidth: '94%', overflowWrap: 'anywhere',
                   backgroundColor: '#f8d7da',
                   color: '#721c24',
                   padding: '10px 15px',
@@ -183,7 +183,7 @@ function AIChat() {
                   {msg.content}
                 </div>
               ) : (
-                <div style={{ alignSelf: 'flex-start', maxWidth: '80%', marginBottom: '8px' }}>
+                <div style={{ alignSelf: 'flex-start', maxWidth: '94%', overflowWrap: 'anywhere', marginBottom: '8px' }}>
                   {msg.events && msg.events.map((evt, ei) => (
                     <div key={ei} style={{
                       display: 'flex',
@@ -203,8 +203,8 @@ function AIChat() {
                   ))}
                   {msg.content && (
                     <div style={{
-                      backgroundColor: '#f1f1f1',
-                      color: '#333',
+                      backgroundColor: 'var(--bg-card)',
+                      color: 'var(--text-primary)',
                       padding: '10px 15px',
                       borderRadius: '8px',
                       boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
@@ -221,18 +221,19 @@ function AIChat() {
           ))
         )}
         {isLoading && (
-          <div style={{ alignSelf: 'flex-start', backgroundColor: '#f1f1f1', padding: '10px 15px', borderRadius: '8px', color: '#666' }}>
+          <div style={{ alignSelf: 'flex-start', backgroundColor: 'var(--bg-card)', padding: '10px 15px', borderRadius: '8px', color: '#666' }}>
             正在思考...
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleSend} style={{ display: 'flex', gap: '10px', marginTop: '15px', borderTop: '1px solid #eee', paddingTop: '15px' }}>
+      <form onSubmit={handleSend} className="chat-composer">
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          aria-label="研究问题"
           placeholder="输入你的问题..."
           style={{ margin: 0, flex: 1 }}
           disabled={isLoading}

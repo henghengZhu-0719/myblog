@@ -675,8 +675,8 @@ function ArticleEditor({
         }
         .editor-workspace {
           display: grid;
-          min-height: 62vh;
-          max-height: 70vh;
+          min-height: 50dvh;
+          max-height: 70dvh;
         }
         .editor-workspace.mode-split {
           grid-template-columns: 1fr 1fr;
@@ -825,6 +825,11 @@ function ArticleEditor({
           to { transform: rotate(360deg); }
         }
         @media (max-width: 900px) {
+          .editor-toolbar { flex-wrap: wrap; gap: 6px; }
+          .editor-toolbar-left { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; min-width: 0; }
+          .editor-toolbar-left button { flex-shrink: 0; min-width: 44px; }
+          .editor-workspace { max-height: none; min-height: 45dvh; }
+          .editor-pane-input textarea { min-height: 45dvh; padding: 1rem !important; }
           .editor-header {
             flex-wrap: wrap;
             padding: 0.75rem 1rem;

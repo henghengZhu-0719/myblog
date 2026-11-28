@@ -288,8 +288,8 @@ function CrawlerNote() {
         )}
       </div>
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '60vh', padding: '1.25rem' }}>
-        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem', paddingRight: '4px' }}>
+      <div className="card chat-shell note-chat-shell">
+        <div className="chat-scroll" role="log" aria-label="笔记对话">
           {messages.length === 0 ? (
             <div style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: '3rem' }}>
               在上方输入链接，或直接在下方发送指令（例如：「抓取 https://... 并整理成技术笔记保存」）
@@ -300,7 +300,7 @@ function CrawlerNote() {
                 key={idx}
                 style={{
                   alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
+                  maxWidth: '94%', overflowWrap: 'anywhere',
                   padding: '0.85rem 1.1rem',
                   borderRadius: '12px',
                   background:
@@ -357,11 +357,12 @@ function CrawlerNote() {
           <div ref={messagesEndRef} />
         </div>
 
-        <form onSubmit={handleChatSubmit} style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+        <form onSubmit={handleChatSubmit} className="chat-composer">
           <input
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
+            aria-label="笔记整理要求"
             placeholder="输入网页链接或整理要求..."
             disabled={isStreaming}
             style={{ margin: 0, flex: 1 }}

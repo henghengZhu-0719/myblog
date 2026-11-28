@@ -27,14 +27,14 @@ function Login() {
   };
 
   return (
-    <div style={{
-      minHeight: '80vh',
+    <div className="auth-page" style={{
+      minHeight: 'min(65dvh, 540px)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '2rem 1rem'
     }}>
-      <div style={{
+      <div className="auth-panel" style={{
         width: '100%',
         maxWidth: '440px',
         background: 'var(--bg-main)',
@@ -89,6 +89,8 @@ function Login() {
             </label>
             <input
               type="text"
+              autoComplete="username"
+              autoCapitalize="none"
               placeholder="输入你的用户名"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -118,6 +120,7 @@ function Login() {
             </label>
             <input
               type="password"
+              autoComplete="current-password"
               placeholder="输入你的密码"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

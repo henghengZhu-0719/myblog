@@ -179,7 +179,7 @@ function ArticleList() {
       <style>{`
         .article-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
           gap: 1.5rem;
         }
         .article-card {
@@ -257,7 +257,7 @@ function ArticleList() {
           justify-content: space-between;
           gap: 8px;
           color: var(--text-secondary);
-          font-size: 0.8rem;
+          font-size: 0.875rem;
           padding-top: 0.7rem;
           border-top: 1px solid var(--border);
         }
@@ -272,24 +272,30 @@ function ArticleList() {
         /* 平板端：小屏三列 */
         @media (max-width: 1024px) {
           .article-grid {
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
             gap: 1rem;
           }
         }
-        /* 手机端：两列网格 */
+        /* 手机端：单列阅读列表 */
         @media (max-width: 768px) {
           .article-grid {
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: minmax(0, 1fr);
             gap: 0.75rem;
           }
           .article-card {
-            border-radius: 10px;
+            border-radius: 12px;
+            flex-direction: row-reverse;
+            align-items: center;
+            padding: 12px;
+            gap: 12px;
           }
+          .article-card-cover { width: 92px; aspect-ratio: 1; border-radius: 8px; }
           .article-card-body {
-            padding: 0.75rem;
+            padding: 0;
+            min-width: 0;
           }
           .article-card-title {
-            font-size: 0.92rem;
+            font-size: 1rem;
             margin-bottom: 0.4rem;
           }
           .article-card-excerpt {

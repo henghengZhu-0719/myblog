@@ -495,3 +495,30 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
 }
 @media (max-width: 899px) { .card { padding: 16px; } input, textarea, select { font-size: 16px !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Reading, writing and chat layouts */
+.markdown-content, .article-detail-container { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.markdown-content pre, .markdown-content table { max-width: 100%; overflow-x: auto; }
+.markdown-content table { display: block; }
+.markdown-content img { max-width: 100%; height: auto; }
+.chat-shell { display: flex; flex-direction: column; height: calc(100dvh - 84px); min-height: 300px; max-width: 1000px; margin-inline: auto; }
+.chat-heading { font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin: 0; }
+.chat-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 12px 0; }
+.chat-composer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px; flex-shrink: 0; }
+.chat-composer input { min-width: 0; flex: 1; }
+.chat-composer button { flex-shrink: 0; }
+.note-chat-shell { height: min(650px, 65dvh); }
+@media (max-width: 899px) {
+ .chat-shell { height: calc(100dvh - var(--header-height) - var(--tabs-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px); }
+ .note-chat-shell { height: max(300px, 60dvh); }
+ .auth-page { padding: 16px 0 !important; }
+ .auth-panel { padding: 24px 18px !important; }
+ .article-detail-container { padding: 0 !important; }
+}
+@media (prefers-color-scheme: dark) {
+ :root { color-scheme: dark; --primary: #79a6ff; --primary-light: #a5c2ff; --primary-gradient: #79a6ff; --bg-main: #15171a; --bg-card: #1e2126; --bg-hover: #292d34; --text-primary: #eef0f4; --text-secondary: #a8afbb; --border: #343942; }
+ button, .btn { color: #fff; background: #285ac2; }
+ .shell-link, .shell-icon { background: transparent; color: var(--text-secondary); }
+ .shell-link.active { color: var(--primary); }
+ .shell-backdrop { background: #0009; }
+}

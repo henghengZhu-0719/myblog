@@ -26,14 +26,14 @@ function Register() {
   };
 
   return (
-    <div style={{
-      minHeight: '80vh',
+    <div className="auth-page" style={{
+      minHeight: 'min(65dvh, 540px)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '2rem 1rem'
     }}>
-      <div style={{
+      <div className="auth-panel" style={{
         width: '100%',
         maxWidth: '440px',
         background: 'var(--bg-main)',
@@ -88,6 +88,8 @@ function Register() {
             </label>
             <input
               type="text"
+              autoComplete="username"
+              autoCapitalize="none"
               placeholder="选择一个用户名"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -117,6 +119,7 @@ function Register() {
             </label>
             <input
               type="password"
+              autoComplete="new-password"
               placeholder="创建一个密码"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
