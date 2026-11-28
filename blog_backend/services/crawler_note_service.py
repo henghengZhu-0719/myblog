@@ -9,7 +9,9 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import asyncio
 import contextvars
+import threading
 import hashlib
 import logging
 import os
@@ -17,9 +19,9 @@ import re
 import time
 from pathlib import Path
 from typing import Any, AsyncIterator
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urldefrag
 
-from curl_cffi import requests
+from curl_cffi import requests, CurlInfo, CurlOpt
 from charset_normalizer import from_bytes
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
@@ -60,6 +62,14 @@ _saved_notes_var: contextvars.ContextVar[list[dict[str, Any]] | None] = contextv
     "crawler_note_saved_notes", default=None
 )
 
+# A single extraction owns its retries; the Agent must not multiply them.
+PAGE_NETWORK_BUDGET_SEC = 38.0
+PAGE_TOTAL_BUDGET_SEC = 55.0
+AGENT_BUDGET_SEC = 120.0
+MAX_PAGES_PER_TURN = 3
+MAX_HTML_BYTES = 5 * 1024 * 1024
+_fetch_turn: contextvars.ContextVar[dict | None] = contextvars.ContextVar("crawler_fetch_turn", default=None)
+
 MAX_CONTENT_CHARS = 15000
 MAX_IMAGES_PER_PAGE = 20
 MAX_IMAGE_BYTES = 3 * 1024 * 1024  # 单张图片上限 3MB（避免超大 GIF 拖慢抓取）
@@ -82,13 +92,127 @@ SYSTEM_PROMPT = """你是一个专属的「网页抓取与笔记整理」AI 助�
   4. 调用 `save_note(title, content, cover)` 将笔记保存到用户的博客文章库；
   5. 回复用户保存结果（含笔记标题、ID 和已保存图片数量）及内容概要。
 - 如果用户只是询问网页内容而未要求保存，则只抓取并总结，不主动调用 `save_note`。
+- 抓取工具内部已进行有限重试；同一 URL 每轮只调用一次。失败后报告原因，不要再次请求同一链接，不要编造正文或将验证页面、错误信息保存为文章。建议用户在浏览器打开并复制正文。
 - 保持回复简洁、结构清晰、使用中文。
 """
+
+
+class PageFetchError(Exception):
+    """User-readable extraction failure."""
+
+
+_TIMINGS = {
+    "dns": CurlInfo.NAMELOOKUP_TIME,
+    "tcp": CurlInfo.CONNECT_TIME,
+    "tls": CurlInfo.APPCONNECT_TIME,
+    "ttfb": CurlInfo.STARTTRANSFER_TIME,
+    "total": CurlInfo.TOTAL_TIME,
+}
+_RETRYABLE_CURL_CODES = {5, 6, 7, 16, 18, 28, 35, 52, 55, 56, 92}
+
+
+def _is_wechat(url: str) -> bool:
+    return urlparse(url).hostname == "mp.weixin.qq.com"
+
+
+def _timing_info(response) -> dict:
+    infos = getattr(response, "infos", {}) or {}
+    return {key: round(float(infos[info]), 3) for key, info in _TIMINGS.items() if info in infos and isinstance(infos[info], (float, int))}
+
+
+def _network_failure(exc, timings: dict) -> str:
+    code = getattr(exc, "code", None)
+    if code == 28:
+        if timings.get("ttfb", 0) > 0:
+            phase = "响应正文传输"
+        elif timings.get("tls", 0) > 0 or timings.get("tcp", 0) > 0:
+            phase = "连接后等待响应"
+        else:
+            phase = "连接或响应（具体阶段未取得）"
+        return f"{phase}超时（curl 28）"
+    return {5: "代理域名解析失败", 6: "目标域名解析失败", 7: "无法建立连接", 35: "TLS 握手失败", 60: "TLS 证书验证失败"}.get(code, f"网络请求失败（curl {code or 'unknown'}）")
+
+
+def _fetch_html(url: str, deadline: float):
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+        raise PageFetchError("请输入有效的 HTTP 或 HTTPS 网页链接。")
+    headers = {
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+    }
+    # Keep TLS validation enabled. Only retry transient transport errors / 5xx.
+    profiles = [("safari_ios", "v2", 15.0), ("chrome", "v1", 23.0)]
+    diagnostics = []
+    for index, (profile, http_version, limit) in enumerate(profiles, 1):
+        remaining = deadline - time.monotonic()
+        if remaining < 1:
+            break
+        timeout = min(remaining, limit)
+        started = time.monotonic()
+        chunks = bytearray()
+        oversized = False
+
+        def collect(chunk: bytes):
+            nonlocal oversized
+            if len(chunks) + len(chunk) > MAX_HTML_BYTES:
+                oversized = True
+                return 0
+            chunks.extend(chunk)
+            return len(chunk)
+
+        try:
+            with requests.Session(
+                impersonate=profile,
+                curl_infos=list(_TIMINGS.values()),
+                curl_options={
+                    CurlOpt.CONNECTTIMEOUT_MS: int(min(5.0, timeout) * 1000),
+                    CurlOpt.TIMEOUT_MS: int(timeout * 1000),
+                    CurlOpt.PROTOCOLS: 3,
+                    CurlOpt.REDIR_PROTOCOLS: 3,
+                },
+            ) as session:
+                response = session.get(url, headers=headers, allow_redirects=True, max_redirects=5,
+                                       timeout=timeout, http_version=http_version, content_callback=collect)
+                timings = _timing_info(response)
+                logger.info("page_fetch host=%s attempt=%d profile=%s http=%s status=%s timings=%s elapsed=%.3f",
+                            parsed.hostname, index, profile, http_version, response.status_code, timings, time.monotonic() - started)
+                status = response.status_code
+                if status in (401, 403, 429):
+                    raise PageFetchError(f"目标网站拒绝访问或限制请求（HTTP {status}），已停止重试。请在浏览器打开原文。")
+                if status in (408, 500, 502, 503, 504):
+                    diagnostics.append(f"第{index}次 HTTP {status}")
+                    continue
+                if status >= 400:
+                    raise PageFetchError(f"目标网站返回 HTTP {status}。")
+                if not chunks:
+                    raise PageFetchError("目标网站返回空响应。")
+                content_type = response.headers.get("Content-Type", "").lower()
+                if content_type and not any(t in content_type for t in ("text/html", "application/xhtml+xml", "text/plain")):
+                    raise PageFetchError("目标链接未返回可提取的网页正文。")
+                response.content = bytes(chunks)
+                return response
+        except PageFetchError:
+            raise
+        except Exception as exc:
+            if oversized:
+                raise PageFetchError("网页响应超过 5 MB，已停止下载。") from None
+            timings = _timing_info(getattr(exc, "response", None))
+            reason = _network_failure(exc, timings)
+            elapsed = time.monotonic() - started
+            diagnostics.append(f"第{index}次 {reason}（{elapsed:.1f}秒）")
+            logger.warning("page_fetch host=%s attempt=%d profile=%s http=%s curl=%s timings=%s elapsed=%.3f",
+                           parsed.hostname, index, profile, http_version, getattr(exc, "code", None), timings, elapsed)
+            if getattr(exc, "code", None) not in _RETRYABLE_CURL_CODES:
+                break
+    raise PageFetchError("网页抓取失败：" + ("；".join(diagnostics) or "网络时间预算已耗尽") +
+                         "。已停止重试，请稍后再试或手动复制原文。")
 
 
 def _download_image(
     img_url: str,
     referer: str,
+    page_deadline: float,
 ) -> tuple[str, int] | None:
     """流式下载单张远程图片到本地 data/uploads/notes/，严格限制体积与总耗时。"""
     if not img_url or img_url.startswith("data:"):
@@ -97,15 +221,18 @@ def _download_image(
     if parsed.scheme not in ("http", "https"):
         return None
 
-    deadline = time.monotonic() + IMAGE_DOWNLOAD_DEADLINE_SEC
+    deadline = min(page_deadline, time.monotonic() + IMAGE_DOWNLOAD_DEADLINE_SEC)
+    remaining = deadline - time.monotonic()
+    if remaining < 0.5:
+        return None
     try:
-        with requests.Session(impersonate="safari_ios") as session, session.stream(
+        with requests.Session(impersonate="safari_ios", curl_options={CurlOpt.CONNECTTIMEOUT_MS: int(min(4, remaining) * 1000), CurlOpt.TIMEOUT_MS: int(remaining * 1000), CurlOpt.PROTOCOLS: 3, CurlOpt.REDIR_PROTOCOLS: 3}) as session, session.stream(
             "GET", img_url,
             headers={
                 "Referer": referer,
                 "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
             },
-            timeout=(4, 8),
+            timeout=remaining,
             max_redirects=5,
         ) as resp:
             resp.raise_for_status()
@@ -155,8 +282,7 @@ def _download_image(
 
 def _select_main_container(soup: BeautifulSoup, final_url: str):
     """优先精准定位正文容器（公众号 #js_content > article > main > body）。"""
-    host = urlparse(final_url).netloc.lower()
-    if "mp.weixin.qq.com" in host:
+    if _is_wechat(final_url):
         wx_content = soup.select_one("#js_content")
         if wx_content:
             return wx_content
@@ -176,147 +302,159 @@ def fetch_webpage(
     max_images: int = MAX_IMAGES_PER_PAGE,
 ) -> dict[str, Any]:
     """提取网页标题、Markdown 正文，并并发将图片下载保存到本地目录。"""
-    headers = {
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-CN,zh;q=0.9",
-    }
-
+    started = time.monotonic()
+    deadline = started + PAGE_TOTAL_BUDGET_SEC
+    turn = _fetch_turn.get()
+    if turn is not None:
+        deadline = min(deadline, turn["deadline"])
     try:
-        with requests.Session(impersonate="safari_ios") as session:
-            response = session.get(url, headers=headers, allow_redirects=True, max_redirects=5, timeout=15)
-            response.raise_for_status()
-            declared = response.headers.get("Content-Type", "")
-            if "charset=" in declared.lower() and response.encoding.lower() not in ("iso-8859-1", "latin-1"):
-                html = response.text
-                soup = BeautifulSoup(html, "html.parser")
-            else:
-                soup = BeautifulSoup(response.content, "html.parser")
-                if not soup.original_encoding or soup.original_encoding.lower() in ("iso-8859-1", "windows-1252"):
-                    detected = from_bytes(response.content).best()
-                    if detected is not None:
-                        soup = BeautifulSoup(str(detected), "html.parser")
+        response = _fetch_html(url, min(deadline, started + PAGE_NETWORK_BUDGET_SEC))
+        declared = response.headers.get("Content-Type", "")
+        if "charset=" in declared.lower() and response.encoding.lower() not in ("iso-8859-1", "latin-1"):
+            html = response.text
+            soup = BeautifulSoup(html, "html.parser")
+        else:
+            soup = BeautifulSoup(response.content, "html.parser")
+            if not soup.original_encoding or soup.original_encoding.lower() in ("iso-8859-1", "windows-1252"):
+                detected = from_bytes(response.content).best()
+                if detected is not None:
+                    soup = BeautifulSoup(str(detected), "html.parser")
 
-            # 微信公众号优先取 #activity-name 作为标题
-            title = ""
-            if "mp.weixin.qq.com" in urlparse(response.url).netloc.lower():
-                wx_title = soup.select_one("#activity-name")
-                if wx_title:
-                    title = wx_title.get_text(strip=True)
-            if not title and soup.title and soup.title.string:
-                title = soup.title.string.strip()
-            if not title:
-                h1 = soup.find("h1")
-                title = h1.get_text(strip=True) if h1 else url
+        # 微信公众号优先取 #activity-name 作为标题
+        title = ""
+        if _is_wechat(response.url):
+            wx_title = soup.select_one("#activity-name")
+            if wx_title:
+                title = wx_title.get_text(strip=True)
+        if not title and soup.title and soup.title.string:
+            title = soup.title.string.strip()
+        if not title:
+            h1 = soup.find("h1")
+            title = h1.get_text(strip=True) if h1 else url
 
-            for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
-                tag.decompose()
+        for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+            tag.decompose()
 
+        if _is_wechat(url) or _is_wechat(response.url):
+            wx_body = soup.select_one("#js_content")
+            if not wx_body or (not wx_body.get_text(strip=True) and not wx_body.find("img")):
+                page_text = soup.get_text(" ", strip=True)
+                if any(word in page_text for word in ("环境异常", "访问频繁", "安全验证", "请完成验证", "访问受限")):
+                    raise PageFetchError("微信公众号要求安全验证或限制访问，已停止抓取。请在微信或浏览器打开原文。")
+                if any(word in page_text for word in ("该内容已被删除", "此内容已被删除", "该内容因违规无法查看", "该公众号已被封禁")):
+                    raise PageFetchError("微信公众号文章已删除或不可查看。")
+                raise PageFetchError("微信公众号未返回有效正文（缺少 #js_content），已停止保存。")
+            body = wx_body
+        else:
             body = _select_main_container(soup, response.url)
+        if not body.get_text(strip=True) and not body.find("img"):
+            raise PageFetchError("未提取到有效正文。")
 
-            # 第一遍：收集所有合法图片并按出现顺序去重
-            img_entries: list[tuple[Any, str, str]] = []
-            unique_urls: list[str] = []
-            seen_set: set[str] = set()
+        # 第一遍：收集所有合法图片并按出现顺序去重
+        img_entries: list[tuple[Any, str, str]] = []
+        unique_urls: list[str] = []
+        seen_set: set[str] = set()
 
-            for img in body.find_all("img"):
-                raw_src = (
-                    img.get("data-src")
-                    or img.get("data-original")
-                    or img.get("data-actualsrc")
-                    or img.get("src")
-                    or ""
-                ).strip()
-                if not raw_src or raw_src.startswith("data:"):
-                    img.decompose()
-                    continue
+        for img in body.find_all("img"):
+            raw_src = (
+                img.get("data-src")
+                or img.get("data-original")
+                or img.get("data-actualsrc")
+                or img.get("src")
+                or ""
+            ).strip()
+            if not raw_src or raw_src.startswith("data:"):
+                img.decompose()
+                continue
 
-                abs_url = urljoin(response.url, raw_src)
-                alt = (img.get("alt") or "").strip()
-                img_entries.append((img, abs_url, alt))
-                if download_images and abs_url not in seen_set and len(unique_urls) < max_images:
-                    seen_set.add(abs_url)
-                    unique_urls.append(abs_url)
+            abs_url = urljoin(response.url, raw_src)
+            alt = (img.get("alt") or "").strip()
+            img_entries.append((img, abs_url, alt))
+            if download_images and abs_url not in seen_set and len(unique_urls) < max_images:
+                seen_set.add(abs_url)
+                unique_urls.append(abs_url)
 
-            # 第二遍：并发下载图片（最多 8 路并发，严格控制总超时）
-            downloaded_map: dict[str, tuple[str, int]] = {}
-            if download_images and unique_urls:
-                worker_count = min(8, len(unique_urls))
-                pool = ThreadPoolExecutor(max_workers=worker_count)
-                future_to_url = {
-                    pool.submit(_download_image, u, response.url): u
-                    for u in unique_urls
-                }
-                try:
-                    for fut in as_completed(future_to_url, timeout=TOTAL_IMAGES_TIMEOUT_SEC):
-                        u = future_to_url[fut]
-                        try:
-                            res = fut.result()
-                            if res:
-                                downloaded_map[u] = res
-                        except Exception:
-                            pass
-                except TimeoutError:
-                    logger.warning("部分图片下载超过总时长上限 (%.1fs)，已保留已完成图片", TOTAL_IMAGES_TIMEOUT_SEC)
-                finally:
-                    pool.shutdown(wait=False, cancel_futures=True)
-
-            # 第三遍：回填本地图片地址并按顺序记录图片清单
-            saved_images: list[dict[str, Any]] = []
-            recorded_urls: set[str] = set()
-            for img, abs_url, alt in img_entries:
-                if abs_url in downloaded_map:
-                    local_url, size_bytes = downloaded_map[abs_url]
-                    img["src"] = local_url
-                    if abs_url not in recorded_urls:
-                        recorded_urls.add(abs_url)
-                        saved_images.append(
-                            {
-                                "local_url": local_url,
-                                "original_url": abs_url,
-                                "alt": alt,
-                                "size": size_bytes,
-                            }
-                        )
-                else:
-                    img["src"] = abs_url
-
-            markdown_body = html_to_markdown(
-                str(body),
-                heading_style="ATX",
-                bullets="-",
-            )
-            markdown_body = re.sub(r"\n{3,}", "\n\n", markdown_body).strip()
-
-            truncated = len(markdown_body) > max_chars
-            if truncated:
-                markdown_body = markdown_body[:max_chars] + "\n\n...[内容过长已截断]"
-
-            # 封面优先选第一张非小图标（>= 10KB）的图片
-            cover = ""
-            for item in saved_images:
-                if item.get("size", 0) >= 10240:
-                    cover = item["local_url"]
-                    break
-            if not cover and saved_images:
-                cover = saved_images[0]["local_url"]
-
-            return {
-                "success": True,
-                "url": response.url,
-                "title": title[:200],
-                "content": markdown_body,
-                "length": len(markdown_body),
-                "truncated": truncated,
-                "images": saved_images,
-                "image_count": len(saved_images),
-                "cover": cover,
+        # 第二遍：并发下载图片（最多 8 路并发，严格控制总超时）
+        downloaded_map: dict[str, tuple[str, int]] = {}
+        image_budget = min(TOTAL_IMAGES_TIMEOUT_SEC, max(0.0, deadline - time.monotonic()))
+        if download_images and unique_urls and image_budget >= 0.5:
+            worker_count = min(8, len(unique_urls))
+            pool = ThreadPoolExecutor(max_workers=worker_count)
+            future_to_url = {
+                pool.submit(_download_image, u, response.url, deadline): u
+                for u in unique_urls
             }
+            try:
+                for fut in as_completed(future_to_url, timeout=image_budget):
+                    u = future_to_url[fut]
+                    try:
+                        res = fut.result()
+                        if res:
+                            downloaded_map[u] = res
+                    except Exception:
+                        pass
+            except TimeoutError:
+                logger.warning("部分图片下载超过总时长上限 (%.1fs)，已保留已完成图片", image_budget)
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+
+        # 第三遍：回填本地图片地址并按顺序记录图片清单
+        saved_images: list[dict[str, Any]] = []
+        recorded_urls: set[str] = set()
+        for img, abs_url, alt in img_entries:
+            if abs_url in downloaded_map:
+                local_url, size_bytes = downloaded_map[abs_url]
+                img["src"] = local_url
+                if abs_url not in recorded_urls:
+                    recorded_urls.add(abs_url)
+                    saved_images.append(
+                        {
+                            "local_url": local_url,
+                            "original_url": abs_url,
+                            "alt": alt,
+                            "size": size_bytes,
+                        }
+                    )
+            else:
+                img["src"] = abs_url
+
+        markdown_body = html_to_markdown(
+            str(body),
+            heading_style="ATX",
+            bullets="-",
+        )
+        markdown_body = re.sub(r"\n{3,}", "\n\n", markdown_body).strip()
+
+        truncated = len(markdown_body) > max_chars
+        if truncated:
+            markdown_body = markdown_body[:max_chars] + "\n\n...[内容过长已截断]"
+
+        # 封面优先选第一张非小图标（>= 10KB）的图片
+        cover = ""
+        for item in saved_images:
+            if item.get("size", 0) >= 10240:
+                cover = item["local_url"]
+                break
+        if not cover and saved_images:
+            cover = saved_images[0]["local_url"]
+
+        return {
+            "success": True,
+            "url": response.url,
+            "title": title[:200],
+            "content": markdown_body,
+            "length": len(markdown_body),
+            "truncated": truncated,
+            "images": saved_images,
+            "image_count": len(saved_images),
+            "cover": cover,
+        }
     except Exception as exc:
-        logger.warning("网页提取失败 (%s): %s", url, exc)
+        logger.warning("网页提取失败 host=%s type=%s", urlparse(url).hostname, type(exc).__name__)
         return {
             "success": False,
             "url": url,
-            "error": str(exc),
+            "error": str(exc) if isinstance(exc, PageFetchError) else "网页提取异常，请稍后重试。",
         }
 
 
@@ -353,9 +491,20 @@ def save_article_to_db(user_id: int, title: str, content: str, cover: str = "") 
 @tool
 def extract_webpage_content(url: str) -> str:
     """提取指定 URL 网页的标题、Markdown 正文，并自动下载保存图片到本地。"""
+    turn = _fetch_turn.get()
+    if turn is not None:
+        key = urldefrag(url.strip())[0]
+        with turn["lock"]:
+            if time.monotonic() >= turn["deadline"]:
+                return "本轮抓取时间预算已耗尽，请稍后重试。"
+            if key in turn["seen"]:
+                return "该链接本轮已经请求过，请使用此前工具结果，不再重复抓取。"
+            if len(turn["seen"]) >= MAX_PAGES_PER_TURN:
+                return "本轮最多抓取 3 个不同网页，请分批提交。"
+            turn["seen"].add(key)
     result = fetch_webpage(url, download_images=True)
     if not result["success"]:
-        return f"提取失败 ({url}): {result['error']}"
+        return f"提取失败 ({url}): {result['error']}。不要重复请求或保存错误内容。"
 
     image_section = ""
     if result["images"]:
@@ -590,35 +739,40 @@ class CrawlerNoteService:
     ) -> AsyncIterator[dict[str, Any]]:
         """流式执行爬虫笔记 Agent，逐事件产出 SSE payload。"""
         agent = self._ensure_agent()
-        effective_thread = thread_id or f"crawler_note_user_{user_id}"
+        effective_thread = f"crawler_note_user_{user_id}" + (f":{thread_id[:128]}" if thread_id else "")
 
         saved_notes: list[dict[str, Any]] = []
         user_token = _current_user_id.set(user_id)
         notes_token = _saved_notes_var.set(saved_notes)
         emitted_note_count = 0
+        fetch_token = _fetch_turn.set({"deadline": time.monotonic() + AGENT_BUDGET_SEC, "seen": set(), "lock": threading.Lock()})
 
         try:
-            async for event in agent.astream_events(
-                {"messages": [{"role": "user", "content": message}]},
-                config={"configurable": {"thread_id": effective_thread}},
-                version="v2",
-            ):
-                kind = event.get("event")
+            async with asyncio.timeout(AGENT_BUDGET_SEC):
+                async for event in agent.astream_events(
+                    {"messages": [{"role": "user", "content": message}]},
+                    config={"configurable": {"thread_id": effective_thread}, "recursion_limit": 12},
+                    version="v2",
+                ):
+                    kind = event.get("event")
 
-                if kind == "on_chat_model_stream":
-                    text = _extract_chunk_text(event["data"]["chunk"])
-                    if text:
-                        yield {"type": "text", "content": text}
+                    if kind == "on_chat_model_stream":
+                        text = _extract_chunk_text(event["data"]["chunk"])
+                        if text:
+                            yield {"type": "text", "content": text}
 
-                elif kind == "on_tool_start":
-                    yield {"type": "tool_start", "tool": event.get("name", "unknown")}
+                    elif kind == "on_tool_start":
+                        yield {"type": "tool_start", "tool": event.get("name", "unknown")}
 
-                elif kind == "on_tool_end":
-                    yield {"type": "tool_end", "tool": event.get("name", "unknown")}
-                    while emitted_note_count < len(saved_notes):
-                        yield {"type": "note_saved", "article": saved_notes[emitted_note_count]}
-                        emitted_note_count += 1
+                    elif kind == "on_tool_end":
+                        yield {"type": "tool_end", "tool": event.get("name", "unknown")}
+                        while emitted_note_count < len(saved_notes):
+                            yield {"type": "note_saved", "article": saved_notes[emitted_note_count]}
+                            emitted_note_count += 1
+        except TimeoutError:
+            yield {"type": "error", "content": "本轮任务超过 120 秒，已停止。已保存的笔记不会撤销。"}
         finally:
+            _fetch_turn.reset(fetch_token)
             _current_user_id.reset(user_token)
             _saved_notes_var.reset(notes_token)
 
