@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
+import { BookOpen, Bot, PenLine, FileText, Wallet, UserRound, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
 import ArticleList, { clearBlogSnapshot } from './components/ArticleList';
@@ -11,6 +11,7 @@ import UserHome from './components/UserHome';
 import ArticleEdit from './components/ArticleEdit';
 import AIChat from './components/AIChat';
 import CrawlerNote from './components/CrawlerNote';
+import Expenses from './components/Expenses';
 import Resume from './components/Resume';
 import { Modal, PageState } from './components/ui';
 import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
@@ -19,7 +20,7 @@ function Navigation() {
   const location = useLocation();
   const navigate = useNavigate();
   const token = localStorage.getItem('token');
-  const [more, setMore] = React.useState(false);
+  const [account, setAccount] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(() => localStorage.getItem('myblog-sidebar') === 'compact');
   React.useEffect(() => {
     document.documentElement.classList.toggle('sidebar-compact', collapsed);
@@ -42,10 +43,10 @@ function Navigation() {
     sync();
     return () => { vv.removeEventListener('resize', sync); document.removeEventListener('focusin', sync); document.removeEventListener('focusout', sync); document.documentElement.classList.remove('keyboard-open'); document.documentElement.style.removeProperty('--visible-height'); };
   }, []);
-  React.useEffect(() => setMore(false), [location.pathname]);
+  React.useEffect(() => setAccount(false), [location.pathname]);
   React.useEffect(() => {
     const mq = window.matchMedia('(min-width: 900px)');
-    const resize = () => { if (mq.matches) setMore(false); };
+    const resize = () => { if (mq.matches) setAccount(false); };
     mq.addEventListener('change', resize);
     return () => mq.removeEventListener('change', resize);
   }, []);
@@ -53,13 +54,13 @@ function Navigation() {
     clearBlogSnapshot();
     localStorage.removeItem('token');
     localStorage.removeItem('username');
-    setMore(false);
+    setAccount(false);
     navigate('/login');
   };
   const links = [
     { to: '/blog', label: '博客', Icon: BookOpen },
-    { to: '/crawler-note', label: '网页笔记', Icon: Globe },
     { to: '/ai', label: '研究', Icon: Bot },
+    { to: '/expenses', label: '记账', Icon: Wallet },
     { to: token ? '/publish' : '/login', label: token ? '新建' : '登录', Icon: token ? PenLine : LogIn },
   ];
   const secondary = [
@@ -69,28 +70,24 @@ function Navigation() {
   ];
   const articleRoute = location.pathname.startsWith('/article/') || location.pathname.startsWith('/edit/');
   const item = ({to, label, Icon}) => (
-    <NavLink key={to} to={to} title={label} aria-label={label} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) ? ' active' : '')}>
+    <NavLink key={to} to={to} title={label} aria-label={label} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) || (to === '/ai' && location.pathname === '/crawler-note') ? ' active' : '')}>
       <Icon size={20} aria-hidden="true"/><span>{label}</span>
     </NavLink>
   );
   return <>
-    <header className="mobile-header">
-      <Link className="shell-brand" to="/blog">MyBlog</Link>
-      <Link className="shell-icon" to="/search" aria-label="搜索用户"><Search size={21}/></Link>
-    </header>
     <aside className="desktop-sidebar">
       <div className="sidebar-heading"><Link className="shell-brand" to="/blog" aria-label="MyBlog 首页"><span className="brand-full">MyBlog</span><span className="brand-compact">M</span></Link>
       <button className="shell-icon" aria-label={collapsed ? '展开侧边栏' : '折叠侧边栏'} aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button></div>
       <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}<InstallAction/></nav>
       {token && <button className="shell-link shell-logout" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}
     </aside>
-    <Modal id="mobile-more-menu" open={more} onClose={() => setMore(false)} title="更多功能">
+    <Modal id="mobile-account-menu" open={account} onClose={() => setAccount(false)} title="账户与设置">
       <div className="ui-menu-list">{secondary.map(item)}<InstallAction/>
       {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}</div>
     </Modal>
+    {location.pathname === '/blog' && <button className="mobile-account shell-icon" type="button" aria-label="账户与设置" onClick={() => setAccount(true)}><UserRound size={20}/></button>}
     <nav className="mobile-tabs" aria-label="移动端导航">
       {links.map(item)}
-      <button className={'shell-link' + (more ? ' active' : '')} aria-expanded={more} aria-controls={more ? "mobile-more-menu" : undefined} onClick={() => setMore(v => !v)}><Menu size={20}/><span>更多</span></button>
     </nav>
   </>;
 }
@@ -119,6 +116,7 @@ function App() {
           <Route path="/publish" element={<Publish />} />
           <Route path="/search" element={<UserSearch />} />
           <Route path="/crawler-note" element={<CrawlerNote />} />
+          <Route path="/expenses" element={<Expenses />} />
           <Route path="/ai" element={<AIChat />} />
           <Route path="/resume" element={<Resume />} />
           <Route path="/user/:id" element={<UserHome />} />

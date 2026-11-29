@@ -75,7 +75,7 @@ export function UpdateBanner() {
   const pwa = useContext(PwaContext);
   const { pathname } = useLocation();
   const [dismissed, setDismissed] = useState(null);
-  const editing = pathname === '/publish' || pathname.startsWith('/edit/') || pathname === '/ai' || pathname === '/crawler-note';
+  const editing = pathname === '/publish' || pathname.startsWith('/edit/') || pathname === '/expenses' || pathname === '/ai' || pathname === '/crawler-note';
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return <>
     <Modal open={pwa.help} onClose={() => pwa.setHelp(false)} title="安装 MyBlog" actions={<Button onClick={() => pwa.setHelp(false)}>知道了</Button>}>
