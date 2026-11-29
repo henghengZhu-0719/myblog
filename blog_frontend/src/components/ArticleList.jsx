@@ -130,7 +130,7 @@ function ArticleList() {
 
   return (
     <div className="blog-library">
-      <header className="library-heading"><div><h1>我的博客</h1><p>记录、整理和回顾你的知识。</p></div><Link className="btn library-create" to="/publish"><PenLine size={17}/> 新建</Link></header>
+      <header className="library-heading"><div><h1>我的博客</h1><p>记录、整理和回顾你的知识。</p></div><Link className="btn library-create" to="/publish"><PenLine size={17}/> 新建</Link><div className="library-layout-compact"><LayoutGrid size={18} aria-hidden="true"/><select aria-label="文章显示方式" value={layout} onChange={e => setLayout(e.target.value)}><option value="auto">自动</option><option value="list">列表</option><option value="grid">卡片</option></select></div></header>
       <div className="library-toolbar">
         <div className="library-search"><Search size={19} aria-hidden="true"/><input type="search" aria-label="搜索文章标题与正文" value={query} onChange={e => { setQuery(e.target.value); setSearchAll(false); setSearchProgress(''); }} placeholder="搜索文章标题与正文…"/>{query && <button type="button" className="ui-icon-button" aria-label="清空搜索" onClick={() => { setQuery(''); setSearchAll(false); setSearchProgress(''); }}><X size={17}/></button>}</div>
         <div className="library-layout" role="group" aria-label="文章显示方式">{[{id:'auto',label:'自动'},{id:'list',label:'列表',Icon:List},{id:'grid',label:'卡片',Icon:LayoutGrid}].map(({id,label,Icon}) => <button key={id} className={layout === id ? 'active' : ''} aria-pressed={layout === id} title={label} onClick={() => setLayout(id)}>{Icon && <Icon size={17}/>}<span>{label}</span></button>)}</div>
