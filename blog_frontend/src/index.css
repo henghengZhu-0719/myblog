@@ -452,7 +452,7 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
 .shell-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; color: var(--text-primary); background: transparent; border-radius: 10px; padding: 0; }
 .shell-icon:hover { background: var(--bg-hover); color: var(--text-primary); }
 .desktop-sidebar { display: none; }
-.mobile-tabs { position: fixed; inset: auto 0 0; z-index: 120; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); min-height: calc(var(--tabs-height) + env(safe-area-inset-bottom)); padding: 4px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--bg-main); border-top: 1px solid var(--border); border-bottom: 0; box-shadow: none; }
+.mobile-tabs { position: fixed; inset: auto 0 0; z-index: 120; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); min-height: calc(var(--tabs-height) + env(safe-area-inset-bottom)); padding: 4px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--bg-main); border-top: 1px solid var(--border); border-bottom: 0; box-shadow: none; }
 .shell-link { color: var(--text-secondary); background: transparent; border: 0; border-radius: 10px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; min-height: 44px; font-size: 14px; font-weight: 500; text-align: left; }
 .shell-link.active { color: var(--primary); background: var(--bg-hover); font-weight: 650; }
 .shell-link:hover { background: var(--bg-hover); color: var(--primary); }
@@ -648,3 +648,6 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
  .library-layout-compact { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-secondary); }
  .library-layout-compact select { width: auto; margin: 0; min-height: 44px; padding: 6px 8px; }
 }
+
+.research-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.research-heading .research-note-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--primary); }
