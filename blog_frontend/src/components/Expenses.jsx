@@ -8,6 +8,16 @@ const today = () => { const d = new Date(); return [d.getFullYear(), String(d.ge
 const money = n => Number(n).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
 const shiftMonth = (m, delta) => { const [y,n] = m.split('-').map(Number); const d = new Date(y,n-1+delta,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
 
+function expenseError(err, action) {
+  const status = err?.response?.status;
+  if (status === 401 || status === 403) return '登录已失效或权限不足，请重新登录（HTTP '+status+'）。';
+  if (status === 404 || status === 405) return '记账接口尚未部署或路由不匹配（HTTP '+status+'）。';
+  if (status === 422 || status === 400) return '请求参数不符合要求（HTTP '+status+'）。';
+  if (status >= 500) return '服务端异常，请检查后端日志和数据库（HTTP '+status+'）。';
+  if (status) return action+'失败（HTTP '+status+'）。';
+  return action+'失败：无法连接服务器，请检查网络。';
+}
+
 export default function Expenses() {
   const [month,setMonth] = useState(() => today().slice(0,7));
   const [amount,setAmount] = useState('');
@@ -46,7 +56,7 @@ export default function Expenses() {
     if (!token) return;
     const controller = new AbortController();
     setLoading(true); setLoadError('');
-    api.get('/expenses',{params:{month},signal:controller.signal}).then(r=>{ if (!controller.signal.aborted) setData(r.data); }).catch(()=>{if(!controller.signal.aborted)setLoadError('账单加载失败，请重试。');}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    api.get('/expenses',{params:{month},signal:controller.signal}).then(r=>{ if (!controller.signal.aborted) setData(r.data); }).catch(err=>{if(!controller.signal.aborted)setLoadError(expenseError(err,'账单加载'));}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
   },[month,revision,token]);
   useEffect(() => {
@@ -76,7 +86,7 @@ export default function Expenses() {
       const payload={amount:amount.trim(),subject:subject.trim(),spent_on};
       if(editing) await api.put('/expenses/'+editing,payload); else await api.post('/expenses',payload);
       reset();setQuery('');setMonth(spent_on.slice(0,7));setLoading(true);setRevision(v=>v+1);setNotice(editing?'已更新':'已记一笔');
-    } catch {setError('保存失败，请检查网络后重试。');}
+    } catch(err) {setError(expenseError(err,'保存'));}
     finally {lock.current=false;setBusy(false);}
   };
   const edit = row => {setEditing(row.id);setAmount(row.amount);setSubject(row.subject);setDate(row.spent_on);setShowDate(row.spent_on!==today());setNotice('');setError('');window.scrollTo({top:0});amountRef.current?.focus();};
@@ -93,7 +103,7 @@ export default function Expenses() {
     try {
       await api.post('/expenses',{amount:undo.amount,subject:undo.subject,spent_on:undo.spent_on});
       setMonth(undo.spent_on.slice(0,7));setLoading(true);setQuery('');setUndo(null);setRevision(v=>v+1);setNotice('已撤销删除');
-    } catch {setError('恢复失败，请重试。');}
+    } catch(err) {setError(expenseError(err,'恢复'));}
     finally {lock.current=false;setBusy(false);}
   };
   const exportCsv = () => {
@@ -113,7 +123,7 @@ export default function Expenses() {
       <input ref={subjectRef} enterKeyHint="done" id="expense-subject" value={subject} onChange={e=>setSubject(e.target.value)} placeholder="例如：早餐、超市、地铁" maxLength={120} disabled={busy}/>
       {!!overview?.subjects?.length && <div className="expense-suggestions" aria-label="最近消费对象">{overview.subjects.filter(x=>!subject.trim()||x.toLocaleLowerCase().includes(subject.trim().toLocaleLowerCase())).map(x=><button key={x} type="button" disabled={busy} onClick={()=>setSubject(x)} aria-pressed={subject===x}>{x}</button>)}</div>}
       <div className="expense-date"><button type="button" className="secondary-button" disabled={busy} onClick={()=>setShowDate(v=>!v)} aria-expanded={showDate}><Calendar size={16}/>{!date||date===today()?'今天':date}</button>{showDate&&<input type="date" aria-label="消费日期" value={date||today()} onChange={e=>setDate(e.target.value)} disabled={busy}/>}</div>
-      {error&&!removing&&<Notice>{error}</Notice>}
+      {error&&!removing&&<Notice>{error}{error.includes('重新登录')&&<Link className="notice-link" to="/login">重新登录</Link>}</Notice>}
       <Button type="submit" busy={busy} disabled={!valid}>{editing?'保存修改':'记一笔'}</Button>
       {editing&&<Button variant="secondary" disabled={busy} onClick={reset}>取消修改</Button>}
       {notice&&<Notice kind="success" onDismiss={()=>setNotice('')}>{notice}{!editing&&!undo&&<button type="button" className="expense-inline" disabled={busy} onClick={()=>{setNotice('');amountRef.current?.focus();}}>继续记账</button>}</Notice>}
@@ -122,7 +132,7 @@ export default function Expenses() {
     <div className="expense-summary"><h2>消费记录</h2><div className="expense-month"><button type="button" aria-label="上个月" disabled={busy} onClick={()=>{setQuery('');setLoading(true);setMonth(m=>shiftMonth(m,-1));}}><ChevronLeft size={20}/></button><span>{month}</span><button type="button" aria-label="下个月" disabled={busy||month>=day.slice(0,7)} onClick={()=>{setQuery('');setLoading(true);setMonth(m=>shiftMonth(m,1));}}><ChevronRight size={20}/></button></div></div>
     <div className="expense-search"><Search size={18}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索本月消费对象" aria-label="搜索本月消费对象"/><button type="button" className="expense-icon" onClick={exportCsv} disabled={loading||!!loadError||!data.items.length} aria-label="导出整月 CSV"><Download size={19}/></button></div>
     {query.trim()&&!loading&&!loadError&&<p className="expense-filter-total">匹配 {visible.length} 笔 · ¥{money(filteredTotal)}</p>}
-    {loading?<PageState kind="loading" title="加载账单…"/>:loadError?<PageState kind="error" title={loadError}><Button onClick={()=>setRevision(v=>v+1)}>重试</Button></PageState>:visible.length===0?<PageState title={query.trim()?'没有匹配的记录':'这个月还没有记录'} description={query.trim()?'试试其他关键词。':'从上方记下第一笔消费。'}/>:<div className="expense-records">{visible.map((row,i)=><React.Fragment key={row.id}>{(i===0||visible[i-1].spent_on!==row.spent_on)&&<h3>{row.spent_on===day?'今天':row.spent_on}</h3>}<div className="expense-row"><span>{row.subject}</span><strong>¥{money(row.amount)}</strong><button type="button" aria-label={'编辑 '+row.subject} disabled={busy} onClick={()=>edit(row)}><Pencil size={16}/></button><button type="button" aria-label={'删除 '+row.subject} disabled={busy} onClick={()=>{setError('');setRemoving(row);}}><Trash2 size={16}/></button></div></React.Fragment>)}</div>}
+    {loading?<PageState kind="loading" title="加载账单…"/>:loadError?<PageState kind="error" title={loadError}><Button onClick={()=>setRevision(v=>v+1)}>重试</Button>{loadError.includes('重新登录')&&<Link className="btn" to="/login">重新登录</Link>}</PageState>:visible.length===0?<PageState title={query.trim()?'没有匹配的记录':'这个月还没有记录'} description={query.trim()?'试试其他关键词。':'从上方记下第一笔消费。'}/>:<div className="expense-records">{visible.map((row,i)=><React.Fragment key={row.id}>{(i===0||visible[i-1].spent_on!==row.spent_on)&&<h3>{row.spent_on===day?'今天':row.spent_on}</h3>}<div className="expense-row"><span>{row.subject}</span><strong>¥{money(row.amount)}</strong><button type="button" aria-label={'编辑 '+row.subject} disabled={busy} onClick={()=>edit(row)}><Pencil size={16}/></button><button type="button" aria-label={'删除 '+row.subject} disabled={busy} onClick={()=>{setError('');setRemoving(row);}}><Trash2 size={16}/></button></div></React.Fragment>)}</div>}
     <Modal open={stats} onClose={()=>setStats(false)} title="消费趋势">
       <p className="expense-filter-total">截至 {month} 的最近六个月</p>
       {statsError?<Notice>{statsError}<button type="button" className="expense-inline" onClick={()=>setStatsRetry(v=>v+1)}>重试</button></Notice>:!trend?<PageState kind="loading" title="加载统计…"/>:<div className="expense-trend">{trend.map(row=><div key={row.month} className="expense-trend-row"><span>{row.month}</span><div className="expense-trend-track"><div style={{width:(Number(row.total)/Math.max(1,...trend.map(x=>Number(x.total)))*100)+'%'}}/></div><strong>¥{money(row.total)}</strong></div>)}</div>}
