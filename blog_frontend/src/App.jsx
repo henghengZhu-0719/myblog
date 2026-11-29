@@ -85,7 +85,7 @@ function Navigation() {
       <div className="ui-menu-list">{secondary.map(item)}<InstallAction/>
       {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}</div>
     </Modal>
-    <button className="mobile-account shell-icon" type="button" aria-label="账户与设置" onClick={() => setAccount(true)}><UserRound size={20}/></button>
+    {location.pathname === '/blog' && <button className="mobile-account shell-icon" type="button" aria-label="账户与设置" onClick={() => setAccount(true)}><UserRound size={20}/></button>}
     <nav className="mobile-tabs" aria-label="移动端导航">
       {links.map(item)}
     </nav>
