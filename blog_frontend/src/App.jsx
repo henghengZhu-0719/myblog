@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { BookOpen, Bot, PenLine, FileText, Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
+import { BookOpen, Bot, PenLine, FileText, Menu, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
 import Login from './components/Login';
 import Register from './components/Register';
 import ArticleList, { clearBlogSnapshot } from './components/ArticleList';
@@ -58,7 +58,6 @@ function Navigation() {
   };
   const links = [
     { to: '/blog', label: '博客', Icon: BookOpen },
-    { to: '/crawler-note', label: '网页笔记', Icon: Globe },
     { to: '/ai', label: '研究', Icon: Bot },
     { to: token ? '/publish' : '/login', label: token ? '新建' : '登录', Icon: token ? PenLine : LogIn },
   ];
@@ -69,7 +68,7 @@ function Navigation() {
   ];
   const articleRoute = location.pathname.startsWith('/article/') || location.pathname.startsWith('/edit/');
   const item = ({to, label, Icon}) => (
-    <NavLink key={to} to={to} title={label} aria-label={label} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) ? ' active' : '')}>
+    <NavLink key={to} to={to} title={label} aria-label={label} className={({isActive}) => 'shell-link' + (isActive || (to === '/blog' && articleRoute) || (to === '/ai' && location.pathname === '/crawler-note') ? ' active' : '')}>
       <Icon size={20} aria-hidden="true"/><span>{label}</span>
     </NavLink>
   );
