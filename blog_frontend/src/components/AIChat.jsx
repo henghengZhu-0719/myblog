@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Globe } from 'lucide-react';
 import ChatInput from './ChatInput';
 import { Button, Notice, PageState } from './ui';
 import Markdown from 'react-markdown';
@@ -163,7 +165,7 @@ function AIChat() {
 
   return (
     <div className="card chat-shell">
-      <h2 className="chat-heading">深度研究</h2>
+      <div className="chat-heading research-heading"><h2 style={{ margin: 0, fontSize: "inherit" }}>深度研究</h2><Link className="research-note-link" to="/crawler-note"><Globe size={17} aria-hidden="true"/>网页笔记</Link></div>
       
       <div className="chat-scroll" onScroll={onChatScroll} role="log" aria-label="对话消息">
         {messages.length === 0 ? (
