@@ -75,7 +75,7 @@ export default function Expenses() {
     try {
       const payload={amount:amount.trim(),subject:subject.trim(),spent_on};
       if(editing) await api.put('/expenses/'+editing,payload); else await api.post('/expenses',payload);
-      reset();setQuery('');setMonth(spent_on.slice(0,7));setRevision(v=>v+1);setNotice(editing?'已更新':'已记一笔');
+      reset();setQuery('');setMonth(spent_on.slice(0,7));setLoading(true);setRevision(v=>v+1);setNotice(editing?'已更新':'已记一笔');
     } catch {setError('保存失败，请检查网络后重试。');}
     finally {lock.current=false;setBusy(false);}
   };
@@ -83,7 +83,7 @@ export default function Expenses() {
   const remove = async () => {
     if(lock.current||!removing)return;
     lock.current=true;setBusy(true);setError('');
-    try {await api.delete('/expenses/'+removing.id);if(editing===removing.id)reset();setUndo(removing);setRemoving(null);setRevision(v=>v+1);setNotice('已删除');}
+    try {await api.delete('/expenses/'+removing.id);if(editing===removing.id)reset();setUndo(removing);setRemoving(null);setRevision(v=>v+1);setNotice('');}
     catch {setError('删除失败，请重试。');}
     finally {lock.current=false;setBusy(false);}
   };
@@ -92,7 +92,7 @@ export default function Expenses() {
     lock.current=true;setBusy(true);setError('');
     try {
       await api.post('/expenses',{amount:undo.amount,subject:undo.subject,spent_on:undo.spent_on});
-      setMonth(undo.spent_on.slice(0,7));setQuery('');setUndo(null);setRevision(v=>v+1);setNotice('已撤销删除');
+      setMonth(undo.spent_on.slice(0,7));setLoading(true);setQuery('');setUndo(null);setRevision(v=>v+1);setNotice('已撤销删除');
     } catch {setError('恢复失败，请重试。');}
     finally {lock.current=false;setBusy(false);}
   };
@@ -119,7 +119,7 @@ export default function Expenses() {
       {notice&&<Notice kind="success" onDismiss={()=>setNotice('')}>{notice}{!editing&&!undo&&<button type="button" className="expense-inline" disabled={busy} onClick={()=>{setNotice('');amountRef.current?.focus();}}>继续记账</button>}</Notice>}
     </form>
     {undo&&<div className="expense-undo" role="status"><span>已删除 {undo.subject} · ¥{money(undo.amount)}</span><button type="button" disabled={busy} onClick={restore}>撤销</button><button type="button" disabled={busy} onClick={()=>setUndo(null)} aria-label="关闭撤销提示">×</button></div>}
-    <div className="expense-summary"><h2>消费记录</h2><div className="expense-month"><button type="button" aria-label="上个月" disabled={busy} onClick={()=>{setQuery('');setMonth(m=>shiftMonth(m,-1));}}><ChevronLeft size={20}/></button><span>{month}</span><button type="button" aria-label="下个月" disabled={busy||month>=day.slice(0,7)} onClick={()=>{setQuery('');setMonth(m=>shiftMonth(m,1));}}><ChevronRight size={20}/></button></div></div>
+    <div className="expense-summary"><h2>消费记录</h2><div className="expense-month"><button type="button" aria-label="上个月" disabled={busy} onClick={()=>{setQuery('');setLoading(true);setMonth(m=>shiftMonth(m,-1));}}><ChevronLeft size={20}/></button><span>{month}</span><button type="button" aria-label="下个月" disabled={busy||month>=day.slice(0,7)} onClick={()=>{setQuery('');setLoading(true);setMonth(m=>shiftMonth(m,1));}}><ChevronRight size={20}/></button></div></div>
     <div className="expense-search"><Search size={18}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索本月消费对象" aria-label="搜索本月消费对象"/><button type="button" className="expense-icon" onClick={exportCsv} disabled={loading||!!loadError||!data.items.length} aria-label="导出整月 CSV"><Download size={19}/></button></div>
     {query.trim()&&!loading&&!loadError&&<p className="expense-filter-total">匹配 {visible.length} 笔 · ¥{money(filteredTotal)}</p>}
     {loading?<PageState kind="loading" title="加载账单…"/>:loadError?<PageState kind="error" title={loadError}><Button onClick={()=>setRevision(v=>v+1)}>重试</Button></PageState>:visible.length===0?<PageState title={query.trim()?'没有匹配的记录':'这个月还没有记录'} description={query.trim()?'试试其他关键词。':'从上方记下第一笔消费。'}/>:<div className="expense-records">{visible.map((row,i)=><React.Fragment key={row.id}>{(i===0||visible[i-1].spent_on!==row.spent_on)&&<h3>{row.spent_on===day?'今天':row.spent_on}</h3>}<div className="expense-row"><span>{row.subject}</span><strong>¥{money(row.amount)}</strong><button type="button" aria-label={'编辑 '+row.subject} disabled={busy} onClick={()=>edit(row)}><Pencil size={16}/></button><button type="button" aria-label={'删除 '+row.subject} disabled={busy} onClick={()=>{setError('');setRemoving(row);}}><Trash2 size={16}/></button></div></React.Fragment>)}</div>}
