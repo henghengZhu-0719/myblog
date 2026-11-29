@@ -47,6 +47,32 @@ def list_expenses(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), db: Session
     rows = db.query(Expense).filter(Expense.user_id == user.id, Expense.spent_on >= start, Expense.spent_on < end).order_by(Expense.spent_on.desc(), Expense.id.desc()).all()
     return {"items": [serialize(row) for row in rows], "total": str(sum((row.amount for row in rows), Decimal("0.00")))}
 
+@router.get("/expenses/overview")
+def overview(day: date, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    base = db.query(Expense).filter(Expense.user_id == user.id)
+    recent = base.order_by(Expense.spent_on.desc(), Expense.id.desc()).limit(100).all()
+    subjects = list(dict.fromkeys(row.subject for row in recent))[:8]
+    today_total = base.filter(Expense.spent_on == day).with_entities(func.sum(Expense.amount)).scalar()
+    return {"subjects": subjects, "today_total": str(today_total or Decimal("0.00"))}
+
+@router.get("/expenses/trend")
+def trend(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    try:
+        end = date.fromisoformat(month + "-01")
+        start = date(end.year - (end.month <= 5), (end.month - 6) % 12 + 1, 1)
+        stop = date(end.year + (end.month == 12), end.month % 12 + 1, 1)
+    except ValueError:
+        raise HTTPException(422, "月份无效")
+    rows = db.query(Expense.spent_on, func.sum(Expense.amount)).filter(Expense.user_id == user.id, Expense.spent_on >= start, Expense.spent_on < stop).group_by(Expense.spent_on).all()
+    totals = {}
+    cursor = start
+    while cursor < stop:
+        totals[cursor.strftime("%Y-%m")] = Decimal("0.00")
+        cursor = date(cursor.year + (cursor.month == 12), cursor.month % 12 + 1, 1)
+    for day, amount in rows:
+        totals[day.strftime("%Y-%m")] += amount
+    return {"items": [{"month": key, "total": str(value)} for key, value in totals.items()]}
+
 @router.post("/expenses", status_code=201)
 def create_expense(payload: ExpenseInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     row = Expense(user_id=user.id, **values(payload))
