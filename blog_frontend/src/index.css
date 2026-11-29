@@ -654,7 +654,7 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
 
 /* Minimal personal expense entry and account access. */
 .mobile-account { display:none; }
-@media(max-width:899px){.mobile-account { display:flex; position:absolute; top:calc(env(safe-area-inset-top) + 8px); right:max(16px,env(safe-area-inset-right)); z-index:10; }.app-content { padding-top:calc(56px + env(safe-area-inset-top)); }}
+@media(max-width:899px){.mobile-account { display:flex; position:absolute; top:calc(env(safe-area-inset-top) + 8px); right:max(16px,env(safe-area-inset-right)); z-index:10; }.library-heading { padding-right:52px; }}
 .expense-page { max-width:680px; margin-inline:auto; }
 .expense-page h1 { margin:0 0 16px; font-size:26px; }
 .expense-entry { display:grid; gap:10px; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--bg-card); }
