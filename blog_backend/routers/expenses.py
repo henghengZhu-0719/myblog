@@ -1,0 +1,77 @@
+from datetime import date
+from decimal import Decimal
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import BigInteger, Column, Date, ForeignKey, Index, Numeric, String, func
+from sqlalchemy.orm import Session
+from database import Base, engine, get_db
+from models import User
+from utils.auth_token import get_current_user
+
+router = APIRouter()
+
+class Expense(Base):
+    __tablename__ = "personal_expense"
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id = Column(BigInteger, ForeignKey("user.id"), nullable=False)
+    amount = Column(Numeric(12, 2), nullable=False)
+    subject = Column(String(120), nullable=False)
+    spent_on = Column(Date, nullable=False)
+    __table_args__ = (Index("ix_personal_expense_user_date", "user_id", "spent_on"),)
+
+def init_expenses():
+    Expense.__table__.create(bind=engine, checkfirst=True)
+
+class ExpenseInput(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    subject: str = Field(min_length=1, max_length=120)
+    spent_on: Optional[date] = None
+
+def serialize(row):
+    return {"id": row.id, "amount": str(row.amount), "subject": row.subject, "spent_on": row.spent_on.isoformat()}
+
+def values(payload):
+    subject = payload.subject.strip()
+    if not subject:
+        raise HTTPException(422, "请输入消费对象")
+    return dict(amount=payload.amount, subject=subject, spent_on=payload.spent_on or date.today())
+
+@router.get("/expenses")
+def list_expenses(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    try:
+        start = date.fromisoformat(month + "-01")
+        end = date(start.year + (start.month == 12), start.month % 12 + 1, 1)
+    except ValueError:
+        raise HTTPException(422, "月份无效")
+    rows = db.query(Expense).filter(Expense.user_id == user.id, Expense.spent_on >= start, Expense.spent_on < end).order_by(Expense.spent_on.desc(), Expense.id.desc()).all()
+    return {"items": [serialize(row) for row in rows], "total": str(sum((row.amount for row in rows), Decimal("0.00")))}
+
+@router.post("/expenses", status_code=201)
+def create_expense(payload: ExpenseInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    row = Expense(user_id=user.id, **values(payload))
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return serialize(row)
+
+def owned(db, user, expense_id):
+    row = db.query(Expense).filter(Expense.id == expense_id, Expense.user_id == user.id).first()
+    if not row:
+        raise HTTPException(404, "记录不存在")
+    return row
+
+@router.put("/expenses/{expense_id}")
+def edit_expense(expense_id: int, payload: ExpenseInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    row = owned(db, user, expense_id)
+    for key, value in values(payload).items():
+        setattr(row, key, value)
+    db.commit()
+    db.refresh(row)
+    return serialize(row)
+
+@router.delete("/expenses/{expense_id}")
+def delete_expense(expense_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    db.delete(owned(db, user, expense_id))
+    db.commit()
+    return {"ok": True}
