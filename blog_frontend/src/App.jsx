@@ -74,10 +74,6 @@ function Navigation() {
     </NavLink>
   );
   return <>
-    <header className="mobile-header">
-      <Link className="shell-brand" to="/blog">MyBlog</Link>
-      <Link className="shell-icon" to="/search" aria-label="搜索用户"><Search size={21}/></Link>
-    </header>
     <aside className="desktop-sidebar">
       <div className="sidebar-heading"><Link className="shell-brand" to="/blog" aria-label="MyBlog 首页"><span className="brand-full">MyBlog</span><span className="brand-compact">M</span></Link>
       <button className="shell-icon" aria-label={collapsed ? '展开侧边栏' : '折叠侧边栏'} aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button></div>
