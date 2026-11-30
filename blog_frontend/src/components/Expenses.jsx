@@ -44,6 +44,22 @@ export default function Expenses() {
   const [statsError,setStatsError] = useState('');
   const [statsRetry,setStatsRetry] = useState(0);
   const [day,setDay] = useState(today);
+  const [budgetMonth,setBudgetMonth] = useState(null);
+  const [budgetAmount,setBudgetAmount] = useState('');
+  const [budgetError,setBudgetError] = useState('');
+  const [budgetBusy,setBudgetBusy] = useState(false);
+  const budgetValid = /^\d{1,10}(\.\d{1,2})?$/.test(budgetAmount.trim());
+  const openBudget = () => {setBudgetMonth(month);setBudgetAmount(data.opening_amount ?? '');setBudgetError('');};
+  const saveBudget = async e => {
+    e.preventDefault();
+    if(lock.current || !budgetValid || !budgetMonth)return;
+    lock.current=true;setBudgetBusy(true);setBudgetError('');
+    try {
+      await api.put('/expenses/budget',{opening_amount:budgetAmount.trim()},{params:{month:budgetMonth}});
+      setBudgetMonth(null);setLoading(true);setRevision(v=>v+1);
+    } catch(err) {setBudgetError(expenseError(err,'月初金额保存'));}
+    finally {lock.current=false;setBudgetBusy(false);}
+  };
   useEffect(() => {
     const update = () => setDay(today());
     window.addEventListener('focus',update);
@@ -116,6 +132,20 @@ export default function Expenses() {
   return <section className="expense-page">
     <header className="expense-heading"><h1>记账</h1><button type="button" className="expense-icon" aria-label="消费统计" onClick={()=>setStats(true)}><BarChart3 size={22}/></button></header>
     <div className="expense-at-a-glance"><div><span>今日支出</span><strong>{overview?'¥'+money(overview.today_total):'—'}</strong></div><div><span>{month===day.slice(0,7)?'本月支出':'当月支出'}</span><strong>{loading||loadError?'—':'¥'+money(data.total)}</strong></div></div>
+    <div className="expense-entry" aria-label="月度资金">
+      <div className="expense-summary"><h2>{month} · 剩余金额</h2><button type="button" className="expense-icon" aria-label="设置月初总金额" disabled={loading||!!loadError||busy||budgetBusy} onClick={openBudget}><Pencil size={18}/></button></div>
+      <div style={{fontSize:'1.8rem',fontWeight:700,color:!loading&&!loadError&&Number(data.remaining)<0?'#dc2626':undefined}}>{loading||loadError||data.remaining==null?'—':'¥'+money(data.remaining)}</div>
+      <div className="expense-at-a-glance"><div><span>月初总金额</span><strong>{loading||loadError?'—':data.opening_amount==null?'未设置':'¥'+money(data.opening_amount)}</strong></div><div><span>当月支出</span><strong>{loading||loadError?'—':'¥'+money(data.total)}</strong></div></div>
+      {!loading&&!loadError&&data.opening_amount!=null&&<><progress aria-label="月度资金使用进度" max={Math.max(Number(data.opening_amount),1)} value={Math.min(Number(data.total),Math.max(Number(data.opening_amount),1))} style={{width:'100%'}}/><span>{Number(data.remaining)<0?'已超支 ¥'+money(-Number(data.remaining)):Number(data.opening_amount)>0?'已使用 '+(Number(data.total)/Number(data.opening_amount)*100).toFixed(1)+'%':'月初金额为零'}</span></>}
+    </div>
+    <Modal open={!!budgetMonth} onClose={()=>{if(!budgetBusy)setBudgetMonth(null);}} title="设置月初总金额">
+      <form className="expense-entry" onSubmit={saveBudget}>
+        <label htmlFor="opening-amount">{budgetMonth} · 月初总金额（元）</label>
+        <input id="opening-amount" inputMode="decimal" value={budgetAmount} onChange={e=>setBudgetAmount(e.target.value)} placeholder="0.00" maxLength={13} disabled={budgetBusy}/>
+        {budgetError&&<Notice>{budgetError}</Notice>}
+        <Button type="submit" busy={budgetBusy} disabled={!budgetValid}>保存</Button>
+      </form>
+    </Modal>
     <form className="expense-entry" onSubmit={save}>
       <label htmlFor="expense-amount">金额（元）</label>
       <div className="expense-amount"><span>¥</span><input id="expense-amount" ref={amountRef} inputMode="decimal" enterKeyHint="next" onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();subjectRef.current?.focus();}}} value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" maxLength={13} disabled={busy}/></div>
