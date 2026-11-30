@@ -3,8 +3,9 @@ from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Column, Date, ForeignKey, Index, Numeric, String, func
+from sqlalchemy import BigInteger, Column, Date, ForeignKey, Index, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from database import Base, engine, get_db
 from models import User
 from utils.auth_token import get_current_user
@@ -20,8 +21,44 @@ class Expense(Base):
     spent_on = Column(Date, nullable=False)
     __table_args__ = (Index("ix_personal_expense_user_date", "user_id", "spent_on"),)
 
+class ExpenseBudget(Base):
+    __tablename__ = "personal_expense_budget"
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id = Column(BigInteger, ForeignKey("user.id"), nullable=False)
+    month = Column(Date, nullable=False)
+    opening_amount = Column(Numeric(12, 2), nullable=False)
+    __table_args__ = (UniqueConstraint("user_id", "month", name="uq_expense_budget_user_month"),)
+
 def init_expenses():
     Expense.__table__.create(bind=engine, checkfirst=True)
+    ExpenseBudget.__table__.create(bind=engine, checkfirst=True)
+
+class BudgetInput(BaseModel):
+    opening_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+
+@router.put("/expenses/budget")
+def set_budget(payload: BudgetInput, month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    try:
+        start = date.fromisoformat(month + "-01")
+    except ValueError:
+        raise HTTPException(422, "月份无效")
+    query = db.query(ExpenseBudget).filter_by(user_id=user.id, month=start)
+    row = query.first()
+    if row is None:
+        db.add(ExpenseBudget(user_id=user.id, month=start, opening_amount=payload.opening_amount))
+    else:
+        row.opening_amount = payload.opening_amount
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        row = query.first()
+        if row is None:
+            raise
+        row.opening_amount = payload.opening_amount
+        db.commit()
+    return {"opening_amount": str(payload.opening_amount)}
+
 
 class ExpenseInput(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
@@ -45,7 +82,11 @@ def list_expenses(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), db: Session
     except ValueError:
         raise HTTPException(422, "月份无效")
     rows = db.query(Expense).filter(Expense.user_id == user.id, Expense.spent_on >= start, Expense.spent_on < end).order_by(Expense.spent_on.desc(), Expense.id.desc()).all()
-    return {"items": [serialize(row) for row in rows], "total": str(sum((row.amount for row in rows), Decimal("0.00")))}
+    total = sum((row.amount for row in rows), Decimal("0.00"))
+    budget = db.query(ExpenseBudget).filter_by(user_id=user.id, month=start).first()
+    return {"items": [serialize(row) for row in rows], "total": str(total),
+            "opening_amount": str(budget.opening_amount) if budget else None,
+            "remaining": str(budget.opening_amount - total) if budget else None}
 
 @router.get("/expenses/overview")
 def overview(day: date, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
