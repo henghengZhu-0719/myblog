@@ -7,7 +7,7 @@
 ### 1. 📝 博客系统
 - 文章的发布、编辑、删除与查看。
 - 支持 Markdown 格式编辑与实时预览。
-- 打开首页即可浏览博客，所有者通过独立入口管理内容。
+- 打开首页即可免登录浏览和管理内容。
 
 ### 2. 🕷️ 招聘信息聚合 (Job Aggregation)
 - 自动化爬虫（基于 Playwright）定时抓取特定招聘网站（如南昌人才网）的职位信息。
@@ -66,25 +66,16 @@ TAVILY_API_KEY=你的tavily key
 docker-compose up --build -d
 ```
 
-- **浏览入口**: http://localhost
-- **管理入口**: http://localhost:8080
+- **网站入口**: http://localhost
 - **后端文档**: http://localhost:8001/docs
 - **数据库**: 本地 SQLite (`blog_backend/local_dev.db`，支持通过 `DATABASE_URL` 或 `DB_HOST` 切换 MySQL)
 - **向量库**: 本地嵌入式 Qdrant (`blog_backend/data/qdrant_db`，collection: `MyBlog`)
 
-### 公网访问和内容管理
+### 公网免登录
 
 数据库已有一个用户时，启动会沿用该用户的文章、网页笔记、账单和预算。全新数据库会创建 `owner`。数据库有多个用户时，在部署用的 `.env` 中将 `BLOG_OWNER_USERNAME` 设为你原有的用户名。也可以用这个配置为全新数据库指定用户名。
 
-生产部署通过 `docker-compose.prod.yml` 在服务器的 `80` 端口提供公开浏览。将域名的 `A` 记录指向服务器公网 IPv4，并在安全组中开放 TCP `80`。如果已有 HTTPS 网关，将域名流量转发到这个公开端口。
-
-生产管理入口仅在服务器本机的 `127.0.0.1:8080` 监听。可以通过 SSH 转发管理内容：
-
-```bash
-ssh -N -L 8080:127.0.0.1:8080 用户名@服务器
-```
-
-保持转发连接并打开 `http://127.0.0.1:8080`。发布、编辑、删除、记账录入和 AI 请求均通过管理入口操作。
+生产部署通过 `docker-compose.prod.yml` 在服务器的 `80` 端口提供全部功能。将域名的 `A` 记录指向服务器公网 IPv4，并在安全组中开放 TCP `80`。如果已有 HTTPS 网关，将域名流量转发到这个端口。能访问网站的人都可以发布、编辑、删除、记账和使用 AI。
 
 ### 方式二：本地开发运行
 

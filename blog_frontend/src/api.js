@@ -4,7 +4,6 @@ const api = axios.create({
   baseURL: '/api',
 });
 
-export const getAccess = (signal) => api.get('/access', { signal });
 export const getMyArticles = (page = 1, size = 10) =>
   api.get('/articles', { params: { page, size } });
 export const getArticles = (username, page = 1, size = 10) =>

@@ -1,7 +1,7 @@
 # router/article.py
 import hashlib
 from pathlib import Path
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 from database import get_db
 from models import Article, User
@@ -95,7 +95,6 @@ def get_article_list(username: str, page: int = 1, size: int = 10, db: Session =
 @router.get("/articles/{article_id}")
 def get_article_detail(
     article_id: int,
-    request: Request,
     db: Session = Depends(get_db),
     owner_id: int = Depends(get_owner_id),
 ):
@@ -107,7 +106,7 @@ def get_article_detail(
     return {
         "article": db_article,
         "author": db_author.username,
-        "can_edit": request.state.can_manage and db_article.user_id == owner_id,
+        "can_edit": db_article.user_id == owner_id,
     }
 
 # 删除文章

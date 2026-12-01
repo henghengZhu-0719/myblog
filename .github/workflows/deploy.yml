@@ -96,18 +96,12 @@ jobs:
                     initialize_owner(db)
             '
 
-            # Switch the frontend only after the new backend image is ready to deploy.
-            compose stop frontend
             compose up -d --remove-orphans
 
             for attempt in $(seq 1 30); do
               if compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/ &&
-                 compose exec -T frontend wget -q -O /dev/null 'http://127.0.0.1/api/articles?size=1' &&
-                 public_access=$(compose exec -T frontend wget -qO- --header 'X-MyBlog-Access: manage' http://127.0.0.1/api/access) &&
-                 private_access=$(compose exec -T frontend wget -qO- http://127.0.0.1:8080/api/access) &&
-                 [ "$public_access" = '{"can_manage":false}' ] &&
-                 [ "$private_access" = '{"can_manage":true}' ]; then
-                echo "Public browsing and private management are ready"
+                 compose exec -T frontend wget -q -O /dev/null 'http://127.0.0.1/api/articles?size=1'; then
+                echo "Frontend and article API are ready"
                 docker image prune -f
                 exit 0
               fi
@@ -116,3 +110,21 @@ jobs:
             compose ps
             compose logs --tail 30 backend
             exit 1
+
+      - name: Verify the public website and write route
+        env:
+          ECS_HOST: ${{ secrets.ECS_HOST }}
+        run: |
+          case "$ECS_HOST" in
+            *:*) site="http://[$ECS_HOST]" ;;
+            *) site="http://$ECS_HOST" ;;
+          esac
+          curl --silent --fail --connect-timeout 8 --max-time 15 --output /dev/null "$site/" ||
+            { echo "The website did not respond successfully on the public HTTP port"; exit 1; }
+          status=$(curl --silent --connect-timeout 8 --max-time 15 --output /dev/null --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' --data '{}' "$site/api/articles")
+          if [ "$status" != 422 ]; then
+            echo "The public article write route returned HTTP $status, expected validation status 422"
+            exit 1
+          fi
+          echo "The public website and login-free article write route responded"
