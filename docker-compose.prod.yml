@@ -8,18 +8,16 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/blog.db?check_same_thread=false}
       BLOG_OWNER_USERNAME: ${BLOG_OWNER_USERNAME:-}
-      BLOG_BIND_IP: ${BLOG_BIND_IP:-127.0.0.1}
       AGENT_ROOT: ${AGENT_ROOT:-./data}
     volumes:
       - ./data:/app/data
-    ports:
-      - "127.0.0.1:8001:8000"
 
   frontend:
     image: ${ACR_REGISTRY}/${ACR_NAMESPACE}/myblog-frontend:${BLOG_IMAGE_TAG:-latest}
     container_name: blog-frontend
     restart: always
     ports:
-      - "${BLOG_BIND_IP:-127.0.0.1}:80:80"
+      - "80:80"
+      - "127.0.0.1:8080:8080"
     depends_on:
       - backend

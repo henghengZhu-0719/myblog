@@ -37,7 +37,7 @@ function getPlainExcerpt(content = '', title = '') {
 
 // Memory-only snapshot; never persist private article bodies to browser storage.
 let listSnapshot = null;
-function ArticleList() {
+function ArticleList({ canManage }) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const initial = useRef(navigationType === 'POP' || location.state?.restoreBlog ? listSnapshot : null).current;
@@ -118,7 +118,11 @@ function ArticleList() {
 
   return (
     <div className="blog-library">
-      <header className="library-heading"><div><h1>我的博客</h1><p>记录、整理和回顾你的知识。</p></div><Link className="btn library-create" to="/publish"><PenLine size={17}/> 新建</Link><div className="library-layout-compact"><LayoutGrid size={18} aria-hidden="true"/><select aria-label="文章显示方式" value={layout} onChange={e => setLayout(e.target.value)}><option value="auto">自动</option><option value="list">列表</option><option value="grid">卡片</option></select></div></header>
+      <header className="library-heading">
+        <div><h1>{canManage ? '我的博客' : '博客'}</h1>{canManage && <p>记录、整理和回顾你的知识。</p>}</div>
+        {canManage && <Link className="btn library-create" to="/publish"><PenLine size={17}/> 新建</Link>}
+        <div className="library-layout-compact"><LayoutGrid size={18} aria-hidden="true"/><select aria-label="文章显示方式" value={layout} onChange={e => setLayout(e.target.value)}><option value="auto">自动</option><option value="list">列表</option><option value="grid">卡片</option></select></div>
+      </header>
       <div className="library-toolbar">
         <div className="library-search"><Search size={19} aria-hidden="true"/><input type="search" aria-label="搜索文章标题与正文" value={query} onChange={e => { setQuery(e.target.value); setSearchAll(false); setSearchProgress(''); }} placeholder="搜索文章标题与正文…"/>{query && <button type="button" className="ui-icon-button" aria-label="清空搜索" onClick={() => { setQuery(''); setSearchAll(false); setSearchProgress(''); }}><X size={17}/></button>}</div>
         <div className="library-layout" role="group" aria-label="文章显示方式">{[{id:'auto',label:'自动'},{id:'list',label:'列表',Icon:List},{id:'grid',label:'卡片',Icon:LayoutGrid}].map(({id,label,Icon}) => <button key={id} className={layout === id ? 'active' : ''} aria-pressed={layout === id} title={label} onClick={() => setLayout(id)}>{Icon && <Icon size={17}/>}<span>{label}</span></button>)}</div>
@@ -126,7 +130,9 @@ function ArticleList() {
       {normalized && <div className="library-search-status" role="status">已加载 {articles.length} 篇，匹配 {visibleArticles.length} 篇。{hasMore && '还有未搜索的文章。'} {hasMore && !searchAll && <button className="secondary-button" disabled={loading} onClick={() => setSearchAll(true)}>搜索剩余文章</button>}{searchAll && <button className="secondary-button" onClick={() => { setSearchAll(false); setSearchProgress(''); }}>停止搜索</button>} {searchProgress}</div>}
       {normalized && visibleArticles.length === 0 && !loading && !error && <PageState title={hasMore ? '已加载文章中没有匹配项' : '未找到匹配文章'} description={hasMore ? '可继续搜索剩余文章。' : '试试其他关键词。'}/>}
       {articles.length === 0 && !loading && !error && !normalized ? (
-        <PageState title="还没有文章" description="开始创作你的第一篇文章吧。"><Link to="/publish" className="btn"><PenLine size={16}/> 写文章</Link></PageState>
+        <PageState title="还没有文章" description={canManage ? '开始创作你的第一篇文章吧。' : undefined}>
+          {canManage && <Link to="/publish" className="btn"><PenLine size={16}/> 写文章</Link>}
+        </PageState>
       ) : (
         <div className={`article-grid library-layout-${layout}`}>
           {visibleArticles.map((article) => {

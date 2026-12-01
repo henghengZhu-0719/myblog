@@ -1,9 +1,8 @@
 # router/article.py
 import hashlib
 from pathlib import Path
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy.orm import Session
-from sqlalchemy.sql import func
 from database import get_db
 from models import Article, User
 from schemas import ArticleCreate
@@ -94,16 +93,22 @@ def get_article_list(username: str, page: int = 1, size: int = 10, db: Session =
 
 # 点击文章详情
 @router.get("/articles/{article_id}")
-def get_article_detail(article_id: int, db: Session = Depends(get_db), owner_id: int = Depends(get_owner_id)):
+def get_article_detail(
+    article_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    owner_id: int = Depends(get_owner_id),
+):
     # 查询文章
     db_article = db.query(Article).filter(Article.id == article_id).first()
     if not db_article:
         raise HTTPException(status_code=404, detail="文章不存在")
-    db_article.updated_at = func.now()
-    db.commit()
-    db.refresh(db_article)
     db_author = db.query(User).filter(User.id == db_article.user_id).first()
-    return {"article": db_article, "author": db_author.username, "can_edit": db_article.user_id == owner_id}
+    return {
+        "article": db_article,
+        "author": db_author.username,
+        "can_edit": request.state.can_manage and db_article.user_id == owner_id,
+    }
 
 # 删除文章
 @router.delete("/articles/{article_id}")

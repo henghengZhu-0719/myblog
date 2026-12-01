@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, Navigate, Outlet } from 'react-router-dom';
 import { BookOpen, Bot, PenLine, FileText, Wallet, Ellipsis, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import ArticleList from './components/ArticleList';
 import Publish from './components/Publish';
@@ -13,8 +13,9 @@ import Expenses from './components/Expenses';
 import Resume from './components/Resume';
 import { Modal, PageState } from './components/ui';
 import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
+import { getAccess } from './api';
 
-function Navigation() {
+function Navigation({ canManage }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(() => localStorage.getItem('myblog-sidebar') === 'compact');
@@ -48,9 +49,9 @@ function Navigation() {
   }, []);
   const links = [
     { to: '/blog', label: '博客', Icon: BookOpen },
-    { to: '/ai', label: '研究', Icon: Bot },
+    ...(canManage ? [{ to: '/ai', label: '研究', Icon: Bot }] : []),
     { to: '/expenses', label: '记账', Icon: Wallet },
-    { to: '/publish', label: '新建', Icon: PenLine },
+    ...(canManage ? [{ to: '/publish', label: '新建', Icon: PenLine }] : []),
   ];
   const secondary = [
     { to: '/resume', label: '个人简历', Icon: FileText },
@@ -84,26 +85,50 @@ function RouteScroll() {
   return null;
 }
 
+function ManagementRoutes({ access }) {
+  if (access === null) return <PageState kind="loading" title="正在确认管理权限…" />;
+  if (access) return <Outlet />;
+  return <PageState title="此页面仅供站主管理">
+    <Link className="btn" to="/blog">返回博客</Link>
+  </PageState>;
+}
+
 function App() {
+  const [access, setAccess] = React.useState(null);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    getAccess(controller.signal)
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setAccess(data?.can_manage === true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAccess(false);
+      });
+    return () => controller.abort();
+  }, []);
+  const canManage = access === true;
+
   return (
     <PwaProvider><Router>
       <RouteScroll />
-      <Navigation />
+      <Navigation canManage={canManage} />
       <main className="container app-content">
         <Routes>
           <Route path="/" element={<Navigate replace to="/blog" />} />
-          <Route path="/blog" element={<ArticleList />} />
+          <Route path="/blog" element={<ArticleList canManage={canManage} />} />
           <Route path="/login" element={<Navigate replace to="/blog" />} />
           <Route path="/register" element={<Navigate replace to="/blog" />} />
-          <Route path="/publish" element={<Publish />} />
           <Route path="/search" element={<UserSearch />} />
-          <Route path="/crawler-note" element={<CrawlerNote />} />
-          <Route path="/expenses" element={<Expenses />} />
-          <Route path="/ai" element={<AIChat />} />
+          <Route path="/expenses" element={<Expenses canManage={canManage} />} />
           <Route path="/resume" element={<Resume />} />
           <Route path="/user/:id" element={<UserHome />} />
           <Route path="/article/:id" element={<ArticleDetail />} />
-          <Route path="/edit/:id" element={<ArticleEdit />} />
+          <Route element={<ManagementRoutes access={access} />}>
+            <Route path="/publish" element={<Publish />} />
+            <Route path="/crawler-note" element={<CrawlerNote />} />
+            <Route path="/ai" element={<AIChat />} />
+            <Route path="/edit/:id" element={<ArticleEdit />} />
+          </Route>
           <Route path="*" element={<PageState title="页面不存在" description="该页面可能已经移动或删除。"><Link className="btn" to="/blog">返回博客</Link></PageState>} />
         </Routes>
       </main>

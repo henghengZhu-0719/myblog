@@ -17,7 +17,7 @@ function expenseError(err, action) {
   return action+'失败：无法连接服务器，请检查网络。';
 }
 
-export default function Expenses() {
+export default function Expenses({ canManage }) {
   const [month,setMonth] = useState(() => today().slice(0,7));
   const [amount,setAmount] = useState('');
   const [subject,setSubject] = useState('');
@@ -128,20 +128,23 @@ export default function Expenses() {
     <header className="expense-heading"><h1>记账</h1><button type="button" className="expense-icon" aria-label="消费统计" onClick={()=>setStats(true)}><BarChart3 size={22}/></button></header>
     <div className="expense-at-a-glance"><div><span>今日支出</span><strong>{overview?'¥'+money(overview.today_total):'—'}</strong></div><div><span>{month===day.slice(0,7)?'本月支出':'当月支出'}</span><strong>{loading||loadError?'—':'¥'+money(data.total)}</strong></div></div>
     <div className="expense-entry" aria-label="月度资金">
-      <div className="expense-summary"><h2>{month} · 剩余金额</h2><button type="button" className="expense-icon" aria-label="设置月初总金额" disabled={loading||!!loadError||busy||budgetBusy} onClick={openBudget}><Pencil size={18}/></button></div>
+      <div className="expense-summary">
+        <h2>{month} · 剩余金额</h2>
+        {canManage && <button type="button" className="expense-icon" aria-label="设置月初总金额" disabled={loading||!!loadError||busy||budgetBusy} onClick={openBudget}><Pencil size={18}/></button>}
+      </div>
       <div style={{fontSize:'1.8rem',fontWeight:700,color:!loading&&!loadError&&Number(data.remaining)<0?'#dc2626':undefined}}>{loading||loadError||data.remaining==null?'—':'¥'+money(data.remaining)}</div>
       <div className="expense-at-a-glance"><div><span>月初总金额</span><strong>{loading||loadError?'—':data.opening_amount==null?'未设置':'¥'+money(data.opening_amount)}</strong></div><div><span>当月支出</span><strong>{loading||loadError?'—':'¥'+money(data.total)}</strong></div></div>
       {!loading&&!loadError&&data.opening_amount!=null&&<><progress aria-label="月度资金使用进度" max={Math.max(Number(data.opening_amount),1)} value={Math.min(Number(data.total),Math.max(Number(data.opening_amount),1))} style={{width:'100%'}}/><span>{Number(data.remaining)<0?'已超支 ¥'+money(-Number(data.remaining)):Number(data.opening_amount)>0?'已使用 '+(Number(data.total)/Number(data.opening_amount)*100).toFixed(1)+'%':'月初金额为零'}</span></>}
     </div>
-    <Modal open={!!budgetMonth} onClose={()=>{if(!budgetBusy)setBudgetMonth(null);}} title="设置月初总金额">
+    {canManage && <Modal open={!!budgetMonth} onClose={()=>{if(!budgetBusy)setBudgetMonth(null);}} title="设置月初总金额">
       <form className="expense-entry" onSubmit={saveBudget}>
         <label htmlFor="opening-amount">{budgetMonth} · 月初总金额（元）</label>
         <input id="opening-amount" inputMode="decimal" value={budgetAmount} onChange={e=>setBudgetAmount(e.target.value)} placeholder="0.00" maxLength={13} disabled={budgetBusy}/>
         {budgetError&&<Notice>{budgetError}</Notice>}
         <Button type="submit" busy={budgetBusy} disabled={!budgetValid}>保存</Button>
       </form>
-    </Modal>
-    <form className="expense-entry" onSubmit={save}>
+    </Modal>}
+    {canManage && <form className="expense-entry" onSubmit={save}>
       <label htmlFor="expense-amount">金额（元）</label>
       <div className="expense-amount"><span>¥</span><input id="expense-amount" ref={amountRef} inputMode="decimal" enterKeyHint="next" onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();subjectRef.current?.focus();}}} value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" maxLength={13} disabled={busy}/></div>
       <label htmlFor="expense-subject">消费对象</label>
@@ -152,16 +155,30 @@ export default function Expenses() {
       <Button type="submit" busy={busy} disabled={!valid}>{editing?'保存修改':'记一笔'}</Button>
       {editing&&<Button variant="secondary" disabled={busy} onClick={reset}>取消修改</Button>}
       {notice&&<Notice kind="success" onDismiss={()=>setNotice('')}>{notice}{!editing&&!undo&&<button type="button" className="expense-inline" disabled={busy} onClick={()=>{setNotice('');amountRef.current?.focus();}}>继续记账</button>}</Notice>}
-    </form>
-    {undo&&<div className="expense-undo" role="status"><span>已删除 {undo.subject} · ¥{money(undo.amount)}</span><button type="button" disabled={busy} onClick={restore}>撤销</button><button type="button" disabled={busy} onClick={()=>setUndo(null)} aria-label="关闭撤销提示">×</button></div>}
+    </form>}
+    {canManage && undo&&<div className="expense-undo" role="status"><span>已删除 {undo.subject} · ¥{money(undo.amount)}</span><button type="button" disabled={busy} onClick={restore}>撤销</button><button type="button" disabled={busy} onClick={()=>setUndo(null)} aria-label="关闭撤销提示">×</button></div>}
     <div className="expense-summary"><h2>消费记录</h2><div className="expense-month"><button type="button" aria-label="上个月" disabled={busy} onClick={()=>{setQuery('');setLoading(true);setMonth(m=>shiftMonth(m,-1));}}><ChevronLeft size={20}/></button><span>{month}</span><button type="button" aria-label="下个月" disabled={busy||month>=day.slice(0,7)} onClick={()=>{setQuery('');setLoading(true);setMonth(m=>shiftMonth(m,1));}}><ChevronRight size={20}/></button></div></div>
     <div className="expense-search"><Search size={18}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索本月消费对象" aria-label="搜索本月消费对象"/><button type="button" className="expense-icon" onClick={exportCsv} disabled={loading||!!loadError||!data.items.length} aria-label="导出整月 CSV"><Download size={19}/></button></div>
     {query.trim()&&!loading&&!loadError&&<p className="expense-filter-total">匹配 {visible.length} 笔 · ¥{money(filteredTotal)}</p>}
-    {loading?<PageState kind="loading" title="加载账单…"/>:loadError?<PageState kind="error" title={loadError}><Button onClick={()=>setRevision(v=>v+1)}>重试</Button></PageState>:visible.length===0?<PageState title={query.trim()?'没有匹配的记录':'这个月还没有记录'} description={query.trim()?'试试其他关键词。':'从上方记下第一笔消费。'}/>:<div className="expense-records">{visible.map((row,i)=><React.Fragment key={row.id}>{(i===0||visible[i-1].spent_on!==row.spent_on)&&<h3>{row.spent_on===day?'今天':row.spent_on}</h3>}<div className="expense-row"><span>{row.subject}</span><strong>¥{money(row.amount)}</strong><button type="button" aria-label={'编辑 '+row.subject} disabled={busy} onClick={()=>edit(row)}><Pencil size={16}/></button><button type="button" aria-label={'删除 '+row.subject} disabled={busy} onClick={()=>{setError('');setRemoving(row);}}><Trash2 size={16}/></button></div></React.Fragment>)}</div>}
+    {loading ? <PageState kind="loading" title="加载账单…"/>
+      : loadError ? <PageState kind="error" title={loadError}><Button onClick={()=>setRevision(v=>v+1)}>重试</Button></PageState>
+      : visible.length === 0 ? <PageState title={query.trim() ? '没有匹配的记录' : '这个月还没有记录'} description={query.trim() ? '试试其他关键词。' : canManage ? '从上方记下第一笔消费。' : undefined}/>
+      : <div className="expense-records">
+        {visible.map((row, index) => <React.Fragment key={row.id}>
+          {(index === 0 || visible[index - 1].spent_on !== row.spent_on) && <h3>{row.spent_on === day ? '今天' : row.spent_on}</h3>}
+          <div className="expense-row">
+            <span>{row.subject}</span><strong>¥{money(row.amount)}</strong>
+            {canManage && <>
+              <button type="button" aria-label={'编辑 ' + row.subject} disabled={busy} onClick={() => edit(row)}><Pencil size={16}/></button>
+              <button type="button" aria-label={'删除 ' + row.subject} disabled={busy} onClick={() => { setError(''); setRemoving(row); }}><Trash2 size={16}/></button>
+            </>}
+          </div>
+        </React.Fragment>)}
+      </div>}
     <Modal open={stats} onClose={()=>setStats(false)} title="消费趋势">
       <p className="expense-filter-total">截至 {month} 的最近六个月</p>
       {statsError?<Notice>{statsError}<button type="button" className="expense-inline" onClick={()=>setStatsRetry(v=>v+1)}>重试</button></Notice>:!trend?<PageState kind="loading" title="加载统计…"/>:<div className="expense-trend">{trend.map(row=><div key={row.month} className="expense-trend-row"><span>{row.month}</span><div className="expense-trend-track"><div style={{width:(Number(row.total)/Math.max(1,...trend.map(x=>Number(x.total)))*100)+'%'}}/></div><strong>¥{money(row.total)}</strong></div>)}</div>}
     </Modal>
-    <ConfirmDialog open={!!removing} onClose={()=>{setRemoving(null);setError('');}} onConfirm={remove} busy={busy} title="删除这笔消费？" description={removing?.subject} confirmLabel="删除" error={error}/>
+    {canManage && <ConfirmDialog open={!!removing} onClose={()=>{setRemoving(null);setError('');}} onConfirm={remove} busy={busy} title="删除这笔消费？" description={removing?.subject} confirmLabel="删除" error={error}/>}
   </section>;
 }
