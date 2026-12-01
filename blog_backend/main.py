@@ -1,12 +1,11 @@
+import re
 import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from config import blog_bind_ip
 from database import Base, SessionLocal, engine
 from routers import user, article, ai, crawler_note, expenses
 from utils.owner import initialize_owner
@@ -21,13 +20,20 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+_management_host = re.compile(r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?")
 
 
 @app.middleware("http")
-async def reject_cross_origin_writes(request: Request, call_next):
+async def enforce_access(request: Request, call_next):
+    host = request.headers.get("host", "").lower()
+    request.state.can_manage = (
+        request.headers.get("x-myblog-access") == "manage"
+        and _management_host.fullmatch(host) is not None
+    )
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if not request.state.can_manage:
+            return JSONResponse({"detail": "请通过管理入口修改数据"}, status_code=403)
         origin = request.headers.get("origin")
-        host = request.headers.get("host", "").lower()
         if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"} or (
             origin is not None and origin.lower() not in {f"http://{host}", f"https://{host}"}
         ):
@@ -35,7 +41,15 @@ async def reject_cross_origin_writes(request: Request, call_next):
     return await call_next(request)
 
 
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", blog_bind_ip])
+def require_management(request: Request):
+    if not request.state.can_manage:
+        raise HTTPException(status_code=403, detail="请使用管理入口")
+
+
+@app.get("/api/access")
+def get_access(request: Request, response: Response) -> dict[str, bool]:
+    response.headers["Cache-Control"] = "no-store"
+    return {"can_manage": request.state.can_manage}
 
 _backend_dir = Path(__file__).resolve().parent
 _uploads_dir = _backend_dir / "data" / "uploads"
@@ -48,6 +62,11 @@ app.mount("/api/uploads", StaticFiles(directory=str(_uploads_dir)), name="upload
 
 app.include_router(user.router, prefix="/api", tags=["用户"])
 app.include_router(article.router, prefix="/api", tags=["文章"])
-app.include_router(ai.router, prefix="/api/ai", tags=["AI"])
-app.include_router(crawler_note.router, prefix="/api/crawler-note", tags=["爬虫笔记服务"])
+app.include_router(ai.router, prefix="/api/ai", tags=["AI"], dependencies=[Depends(require_management)])
+app.include_router(
+    crawler_note.router,
+    prefix="/api/crawler-note",
+    tags=["爬虫笔记服务"],
+    dependencies=[Depends(require_management)],
+)
 app.include_router(expenses.router, prefix="/api", tags=["记账"])

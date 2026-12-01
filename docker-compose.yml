@@ -8,7 +8,6 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:///./local_dev.db?check_same_thread=false}
       BLOG_OWNER_USERNAME: ${BLOG_OWNER_USERNAME:-}
-      BLOG_BIND_IP: ${BLOG_BIND_IP:-127.0.0.1}
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
@@ -24,6 +23,7 @@ services:
     container_name: blog-frontend
     restart: always
     ports:
-      - "${BLOG_BIND_IP:-127.0.0.1}:80:80"
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:8080:8080"
     depends_on:
       - backend
