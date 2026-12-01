@@ -16,7 +16,5 @@ else:
     sqlalchemy_database_url = "sqlite:///./local_dev.db?check_same_thread=false"
 
 default_avatar_url = "https://www.baidu.com/img/PCtm_d9c8750bed0b3c7d089fa7d55720d6cf.png"
-
-# 密钥
-secret_key = "zyq020110"
-algorithm = "HS256"
+blog_owner_username = os.getenv("BLOG_OWNER_USERNAME", "").strip()
+blog_bind_ip = os.getenv("BLOG_BIND_IP", "127.0.0.1")

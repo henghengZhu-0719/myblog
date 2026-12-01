@@ -76,11 +76,39 @@ jobs:
             set -e
             mkdir -p /opt/myblog/data/uploads
             cd /opt/myblog
+            export ACR_REGISTRY="${{ secrets.ACR_REGISTRY }}"
+            export ACR_NAMESPACE="${{ secrets.ACR_NAMESPACE }}"
+            export BLOG_IMAGE_TAG="${{ github.sha }}"
             echo "${{ secrets.ACR_PASSWORD }}" | docker login --username="${{ secrets.ACR_USERNAME }}" --password-stdin ${{ secrets.ACR_REGISTRY }}
-            ACR_REGISTRY="${{ secrets.ACR_REGISTRY }}" \
-            ACR_NAMESPACE="${{ secrets.ACR_NAMESPACE }}" \
-            docker compose -f docker-compose.prod.yml pull
-            ACR_REGISTRY="${{ secrets.ACR_REGISTRY }}" \
-            ACR_NAMESPACE="${{ secrets.ACR_NAMESPACE }}" \
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            docker image prune -f
+            compose() {
+              docker compose -f docker-compose.prod.yml "$@"
+            }
+            compose pull
+
+            # Check the existing database before replacing the running services.
+            compose run --rm --no-deps backend python -c '
+            from sqlalchemy import inspect
+            from database import SessionLocal, engine
+            from utils.owner import initialize_owner
+
+            if inspect(engine).has_table("user"):
+                with SessionLocal() as db:
+                    initialize_owner(db)
+            '
+
+            # Close the previous public frontend before enabling login-free APIs.
+            compose stop frontend
+            compose up -d --remove-orphans
+
+            for attempt in $(seq 1 30); do
+              if compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/ &&
+                 compose exec -T frontend wget -q -O /dev/null 'http://127.0.0.1/api/articles?size=1'; then
+                echo "Frontend and article API are ready"
+                docker image prune -f
+                exit 0
+              fi
+              sleep 2
+            done
+            compose ps
+            compose logs --tail 30 backend
+            exit 1

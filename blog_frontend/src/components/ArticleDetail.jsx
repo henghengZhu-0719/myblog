@@ -16,7 +16,6 @@ function ArticleDetail() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const currentUser = localStorage.getItem('username');
 
   useEffect(() => {
     let active = true;
@@ -40,7 +39,7 @@ function ArticleDetail() {
   if (error) return <PageState kind="error" title={error}><Button onClick={() => setRetry(v => v + 1)}>重新加载</Button></PageState>;
   if (!articleData) return <PageState kind="loading" title="正在加载文章…"/>;
 
-  const { article, author } = articleData;
+  const { article, author, can_edit: canEdit } = articleData;
 
   return (
     <article className="article-detail-container">
@@ -48,7 +47,7 @@ function ArticleDetail() {
       <div className="card">
         <div className="article-header">
           <h1>{article.title}</h1>
-          {currentUser === author && (
+          {canEdit && (
             <div className="article-actions">
               <Link to={`/edit/${article.id}`} className="article-back">编辑</Link>
               <Button variant="danger" onClick={() => { setDeleteError(''); setDeleteOpen(true); }}>删除</Button>

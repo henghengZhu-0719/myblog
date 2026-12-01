@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, useLayoutEffect } from 'react';
 import { Button, PageState } from './ui';
-import { getArticles } from '../api';
+import { getMyArticles } from '../api';
 import { Link, useNavigationType, useLocation } from 'react-router-dom';
 import { PenLine, Eye, Calendar, Search, LayoutGrid, List, X } from 'lucide-react';
 
@@ -37,13 +37,10 @@ function getPlainExcerpt(content = '', title = '') {
 
 // Memory-only snapshot; never persist private article bodies to browser storage.
 let listSnapshot = null;
-export function clearBlogSnapshot() { listSnapshot = null; }
 function ArticleList() {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const username = localStorage.getItem('token') ? localStorage.getItem('username') : null;
-  const restore = useRef(Boolean(listSnapshot && listSnapshot.username === username && (navigationType === 'POP' || location.state?.restoreBlog)));
-  const initial = restore.current ? listSnapshot : null;
+  const initial = useRef(navigationType === 'POP' || location.state?.restoreBlog ? listSnapshot : null).current;
   const [query, setQuery] = useState(initial?.query || '');
   const [layout, setLayout] = useState(() => localStorage.getItem('myblog-article-layout') || 'auto');
   const [searchAll, setSearchAll] = useState(false);
@@ -60,13 +57,13 @@ function ArticleList() {
   const generation = useRef(0);
 
   const loadArticles = useCallback(async (pageNum) => {
-    if (!username || busy.current) return;
+    if (busy.current) return;
     const current = generation.current;
     busy.current = true;
     setLoading(true);
     setError('');
     try {
-      const { data } = await getArticles(username, pageNum, 10);
+      const { data } = await getMyArticles(pageNum, 10);
       if (current !== generation.current) return;
       const rows = data.articles || [];
       setArticles(prev => pageNum === 1 ? rows : [...prev, ...rows.filter(row => !prev.some(existing => existing.id === row.id))]);
@@ -77,26 +74,21 @@ function ArticleList() {
     } finally {
       if (current === generation.current) { busy.current = false; setLoading(false); }
     }
-  }, [username]);
+  }, []);
 
   useEffect(() => {
     generation.current += 1;
     busy.current = false;
-    if (restore.current) { restore.current = false; return () => { generation.current += 1; }; }
-    setArticles([]);
-    setPage(0);
-    setHasMore(true);
-    if (username) loadArticles(1);
-    else setLoading(false);
+    if (!initial) loadArticles(1);
     return () => { generation.current += 1; };
-  }, [username, loadArticles]);
+  }, [initial, loadArticles]);
 
   useEffect(() => {
     localStorage.setItem('myblog-article-layout', layout);
   }, [layout]);
   useLayoutEffect(() => {
-    snapshot.current = { username, articles, page, hasMore, query };
-  }, [username, articles, page, hasMore, query]);
+    snapshot.current = { articles, page, hasMore, query };
+  }, [articles, page, hasMore, query]);
   useLayoutEffect(() => {
     window.scrollTo(0, restoreY.current);
     const save = () => { if (snapshot.current) listSnapshot = { ...snapshot.current, y: window.scrollY }; };
@@ -116,17 +108,13 @@ function ArticleList() {
   const visibleArticles = normalized ? articles.filter(a => ((a.title || '') + ' ' + (a.content || '')).toLocaleLowerCase().includes(normalized)) : articles;
 
   useEffect(() => {
-    if (normalized || !hasMore || loading || error || !username || !sentinelRef.current || !('IntersectionObserver' in window)) return;
+    if (normalized || !hasMore || loading || error || !sentinelRef.current || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) loadArticles(page + 1);
     }, { rootMargin: '160px' });
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasMore, loading, error, username, page, loadArticles, normalized]);
-
-  if (!username) {
-    return <PageState title="登录后开始创作" description="查看和管理你的个人文章与笔记。"><Link to="/login" className="btn">立即登录</Link></PageState>;
-  }
+  }, [hasMore, loading, error, page, loadArticles, normalized]);
 
   return (
     <div className="blog-library">

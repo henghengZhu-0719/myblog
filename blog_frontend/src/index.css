@@ -459,7 +459,6 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
 .mobile-tabs .shell-link { flex-direction: column; justify-content: center; gap: 3px; padding: 4px 0; font-size: 11px; white-space: nowrap; }
 .mobile-tabs .shell-link.active { background: transparent; }
 
-.shell-logout { width: 100%; }
 .card, .article-card { min-width: 0; }
 @media (min-width: 900px) {
  .mobile-tabs, .mobile-more-layer { display: none; }
@@ -467,7 +466,6 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
  .desktop-sidebar .shell-brand { padding: 0 12px; }
  .desktop-links { display: flex; flex-direction: column; gap: 4px; position: static; background: transparent; border: 0; box-shadow: none; }
  .shell-separator { height: 1px; background: var(--border); margin: 12px 8px; }
- .desktop-sidebar .shell-logout { margin-top: auto; }
  .app-content { margin: 0 auto; margin-left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); max-width: none; padding: 32px clamp(20px,4vw,64px); }
 }
 @media (max-width: 899px) { .card { padding: 16px; } input, textarea, select { font-size: 16px !important; } }
@@ -488,8 +486,6 @@ button:hover, .btn:hover { transform: none; box-shadow: none; }
 @media (max-width: 899px) {
  .chat-shell { height: calc(100dvh - var(--tabs-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px); }
  .note-chat-shell { height: max(300px, 60dvh); }
- .auth-page { padding: 16px 0 !important; }
- .auth-panel { padding: 24px 18px !important; }
  .article-detail-container { padding: 0 !important; }
 }
 @media (prefers-color-scheme: dark) {
@@ -559,15 +555,9 @@ button:disabled { opacity: .55; }
 .ui-dialog-header h2 { font-size: 18px; margin: 0; }
 .ui-dialog-body { color: var(--text-secondary); overflow-wrap: anywhere; }
 .ui-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; }
-.auth-page { display: grid; place-items: center; min-height: min(65dvh, 540px); padding: 24px 0; }
-.auth-panel { width: min(100%, 440px); background: var(--bg-main); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; }
-.auth-heading { margin-bottom: 24px; }
-.auth-heading h1 { font-size: 26px; margin-bottom: 6px; }
-.auth-heading p, .auth-footer { color: var(--text-secondary); font-size: 14px; }
-.auth-footer { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 20px; text-align: center; }
 input, textarea, select { min-width: 0; }
 .article-card-meta { flex-wrap: wrap; }
-@media (max-width: 899px) { .ui-dialog-sheet { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; max-height: calc(100dvh - env(safe-area-inset-top)); } .ui-dialog-sheet .ui-dialog-content { padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); } .ui-dialog-actions > button { flex: 1; } .auth-panel { padding: 24px 18px; } }
+@media (max-width: 899px) { .ui-dialog-sheet { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; max-height: calc(100dvh - env(safe-area-inset-top)); } .ui-dialog-sheet .ui-dialog-content { padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); } .ui-dialog-actions > button { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .ui-spinner { animation: none; } }
 
 /* Shared modal navigation and contrast refinements */
@@ -653,8 +643,8 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
 .research-heading .research-note-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--primary); }
 
 /* Minimal personal expense entry and account access. */
-.mobile-account { display:none; }
-@media(max-width:899px){.mobile-account { display:flex; position:absolute; top:calc(env(safe-area-inset-top) + 8px); right:max(16px,env(safe-area-inset-right)); z-index:10; }.library-heading { padding-right:52px; }}
+.mobile-more { display:none; }
+@media(max-width:899px){.mobile-more { display:flex; position:absolute; top:calc(env(safe-area-inset-top) + 8px); right:max(16px,env(safe-area-inset-right)); z-index:10; }.library-heading { padding-right:52px; }}
 .expense-page { max-width:680px; margin-inline:auto; }
 .expense-page h1 { margin:0 0 16px; font-size:26px; }
 .expense-entry { display:grid; gap:10px; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--bg-card); }

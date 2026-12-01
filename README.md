@@ -7,7 +7,7 @@
 ### 1. 📝 博客系统
 - 文章的发布、编辑、删除与查看。
 - 支持 Markdown 格式编辑与实时预览。
-- 用户账户管理（注册、登录、个人主页）。
+- 单人使用，打开首页直接进入博客。
 
 ### 2. 🕷️ 招聘信息聚合 (Job Aggregation)
 - 自动化爬虫（基于 Playwright）定时抓取特定招聘网站（如南昌人才网）的职位信息。
@@ -62,7 +62,7 @@ TAVILY_API_KEY=你的tavily key
 ```
 
 ```bash
-# 启动服务（后端、前端；MySQL 和 Qdrant 使用外部服务器）
+# 启动前后端
 docker-compose up --build -d
 ```
 
@@ -70,6 +70,18 @@ docker-compose up --build -d
 - **后端文档**: http://localhost:8001/docs
 - **数据库**: 本地 SQLite (`blog_backend/local_dev.db`，支持通过 `DATABASE_URL` 或 `DB_HOST` 切换 MySQL)
 - **向量库**: 本地嵌入式 Qdrant (`blog_backend/data/qdrant_db`，collection: `MyBlog`)
+
+### 单人免登录
+
+数据库已有一个用户时，启动会沿用该用户的文章、网页笔记、账单和预算。全新数据库会创建 `owner`。数据库有多个用户时，在部署用的 `.env` 中将 `BLOG_OWNER_USERNAME` 设为你原有的用户名。也可以用这个配置为全新数据库指定用户名。
+
+Docker 默认只在本机监听。远程部署时，可以通过 SSH 转发访问：
+
+```bash
+ssh -N -L 8080:127.0.0.1:80 用户名@服务器
+```
+
+保持转发连接并打开 `http://127.0.0.1:8080`。若已有只允许自己访问的 VPN，可在 `.env` 中将 `BLOG_BIND_IP` 设为服务器的 VPN IPv4 地址，再用该地址打开。免登录模式的访问权限由网络入口控制。
 
 ### 方式二：本地开发运行
 
@@ -87,8 +99,7 @@ pip install -r requirements.txt
 playwright install chromium
 
 # 启动服务
-./start.sh
-# 或手动运行: uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 #### 2. 启动前端

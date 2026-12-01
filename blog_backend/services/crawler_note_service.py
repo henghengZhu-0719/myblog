@@ -529,7 +529,7 @@ def save_note(title: str, content: str, cover: str = "") -> str:
     """将整理好的 Markdown 笔记保存到当前用户的博客文章库中，可选传入 cover 作为封面图路径。"""
     user_id = _current_user_id.get()
     if not user_id:
-        return "保存失败：当前未登录，无法确定笔记归属用户。"
+        return "保存失败：无法确定笔记归属。"
 
     saved = save_article_to_db(user_id=user_id, title=title, content=content, cover=cover)
     collector = _saved_notes_var.get()
@@ -550,7 +550,7 @@ def list_my_notes(limit: int = 10) -> str:
     """查询当前用户最近已保存的笔记标题列表。"""
     user_id = _current_user_id.get()
     if not user_id:
-        return "未登录，无法查询笔记列表。"
+        return "无法确定笔记归属。"
 
     db = SessionLocal()
     try:
@@ -713,7 +713,7 @@ class CrawlerNoteService:
         saved_article = None
         if save:
             if not user_id:
-                return {"success": False, "error": "保存笔记需要登录"}
+                return {"success": False, "error": "无法确定笔记归属"}
             title = (custom_title or extracted["title"]).strip()
             markdown_content = (
                 f"> 原文链接：[{extracted['url']}]({extracted['url']})\n\n"

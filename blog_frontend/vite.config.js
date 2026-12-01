@@ -21,11 +21,10 @@ function versionWorker() {
 export default defineConfig({
   plugins: [react(), versionWorker()],
   server: {
-    host: '0.0.0.0', // 允许局域网访问
+    host: '127.0.0.1',
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
+        target: 'http://127.0.0.1:8000',
       }
     }
   }

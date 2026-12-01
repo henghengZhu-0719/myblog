@@ -10,7 +10,6 @@ function AIChat() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [userId, setUserId] = useState(null);
   const messagesEndRef = useRef(null);
   const followLatest = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
@@ -35,33 +34,6 @@ function AIChat() {
     scrollToBottom();
   }, [messages]);
 
-  // 获取当前登录用户的 user_id，用于与后端会话关联
-  useEffect(() => {
-    const username = localStorage.getItem('username');
-    const token = localStorage.getItem('token');
-    if (!username || !token) return;
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch(`/api/users/by-username/${encodeURIComponent(username)}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          },
-          signal: controller.signal
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user_id) {
-            setUserId(data.user_id);
-          }
-        }
-      } catch (_) {
-        // 忽略获取失败，后续请求仍可不带 user_id
-      }
-    })();
-    return () => controller.abort();
-  }, []);
-
   const handleSend = async (e) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
@@ -80,9 +52,8 @@ function AIChat() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
-        body: JSON.stringify({ message: userMessage, user_id: userId })
+        body: JSON.stringify({ message: userMessage })
       });
 
       if (!response.ok) {

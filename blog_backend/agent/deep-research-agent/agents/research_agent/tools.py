@@ -16,7 +16,7 @@ load_dotenv()
 
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 
-tavily_client = TavilyClient(api_key=TAVILY_API_KEY)
+tavily_client = TavilyClient(api_key=TAVILY_API_KEY) if TAVILY_API_KEY else None
 
 
 def fetch_webpage_content(url: str, timeout: float = 10.0) -> str:
@@ -64,6 +64,8 @@ def tavily_search(
     # 校验：Tavily 要求查询至少 2 个字符
     if not query or len(query.strip()) < 2:
         return f"查询词太短（'{query}'），请输入至少 2 个字符。"
+    if tavily_client is None:
+        return "未配置 Tavily，无法执行联网搜索。"
 
     # Use Tavily to discover URLs
     search_results = tavily_client.search(

@@ -4,17 +4,8 @@ const api = axios.create({
   baseURL: '/api',
 });
 
-// Add a request interceptor to include the token
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-export const login = (username, password) => api.post('/auth/login', { username, password });
-export const register = (username, password, avatar) => api.post('/users', { username, password, avatar });
+export const getMyArticles = (page = 1, size = 10) =>
+  api.get('/articles', { params: { page, size } });
 export const getArticles = (username, page = 1, size = 10) =>
   api.get(`/users/${username}/articles`, { params: { page, size } });
 export const getArticleDetail = (id) => api.get(`/articles/${id}`);

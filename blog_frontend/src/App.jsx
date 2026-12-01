@@ -1,9 +1,7 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { BookOpen, Bot, PenLine, FileText, Wallet, UserRound, Search, PanelLeftClose, PanelLeftOpen, LogOut, LogIn, UserPlus } from 'lucide-react';
-import Login from './components/Login';
-import Register from './components/Register';
-import ArticleList, { clearBlogSnapshot } from './components/ArticleList';
+import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, Navigate } from 'react-router-dom';
+import { BookOpen, Bot, PenLine, FileText, Wallet, Ellipsis, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import ArticleList from './components/ArticleList';
 import Publish from './components/Publish';
 import ArticleDetail from './components/ArticleDetail';
 import UserSearch from './components/UserSearch';
@@ -18,9 +16,7 @@ import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
 
 function Navigation() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const token = localStorage.getItem('token');
-  const [account, setAccount] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(() => localStorage.getItem('myblog-sidebar') === 'compact');
   React.useEffect(() => {
     document.documentElement.classList.toggle('sidebar-compact', collapsed);
@@ -43,30 +39,22 @@ function Navigation() {
     sync();
     return () => { vv.removeEventListener('resize', sync); document.removeEventListener('focusin', sync); document.removeEventListener('focusout', sync); document.documentElement.classList.remove('keyboard-open'); document.documentElement.style.removeProperty('--visible-height'); };
   }, []);
-  React.useEffect(() => setAccount(false), [location.pathname]);
+  React.useEffect(() => setMenuOpen(false), [location.pathname]);
   React.useEffect(() => {
     const mq = window.matchMedia('(min-width: 900px)');
-    const resize = () => { if (mq.matches) setAccount(false); };
+    const resize = () => { if (mq.matches) setMenuOpen(false); };
     mq.addEventListener('change', resize);
     return () => mq.removeEventListener('change', resize);
   }, []);
-  const logout = () => {
-    clearBlogSnapshot();
-    localStorage.removeItem('token');
-    localStorage.removeItem('username');
-    setAccount(false);
-    navigate('/login');
-  };
   const links = [
     { to: '/blog', label: '博客', Icon: BookOpen },
     { to: '/ai', label: '研究', Icon: Bot },
     { to: '/expenses', label: '记账', Icon: Wallet },
-    { to: token ? '/publish' : '/login', label: token ? '新建' : '登录', Icon: token ? PenLine : LogIn },
+    { to: '/publish', label: '新建', Icon: PenLine },
   ];
   const secondary = [
     { to: '/resume', label: '个人简历', Icon: FileText },
     { to: '/search', label: '搜索用户', Icon: Search },
-    ...(!token ? [{ to: '/register', label: '注册账号', Icon: UserPlus }] : []),
   ];
   const articleRoute = location.pathname.startsWith('/article/') || location.pathname.startsWith('/edit/');
   const item = ({to, label, Icon}) => (
@@ -79,13 +67,11 @@ function Navigation() {
       <div className="sidebar-heading"><Link className="shell-brand" to="/blog" aria-label="MyBlog 首页"><span className="brand-full">MyBlog</span><span className="brand-compact">M</span></Link>
       <button className="shell-icon" aria-label={collapsed ? '展开侧边栏' : '折叠侧边栏'} aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button></div>
       <nav className="desktop-links" aria-label="主导航">{links.map(item)}<div className="shell-separator"/>{secondary.map(item)}<InstallAction/></nav>
-      {token && <button className="shell-link shell-logout" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}
     </aside>
-    <Modal id="mobile-account-menu" open={account} onClose={() => setAccount(false)} title="账户与设置">
-      <div className="ui-menu-list">{secondary.map(item)}<InstallAction/>
-      {token && <button className="shell-link shell-logout" onClick={logout}><LogOut size={20}/><span>退出登录</span></button>}</div>
+    <Modal id="mobile-more-menu" open={menuOpen} onClose={() => setMenuOpen(false)} title="更多">
+      <div className="ui-menu-list">{secondary.map(item)}<InstallAction/></div>
     </Modal>
-    {location.pathname === '/blog' && <button className="mobile-account shell-icon" type="button" aria-label="账户与设置" onClick={() => setAccount(true)}><UserRound size={20}/></button>}
+    {location.pathname === '/blog' && <button className="mobile-more shell-icon" type="button" aria-label="更多" onClick={() => setMenuOpen(true)}><Ellipsis size={20}/></button>}
     <nav className="mobile-tabs" aria-label="移动端导航">
       {links.map(item)}
     </nav>
@@ -98,10 +84,6 @@ function RouteScroll() {
   return null;
 }
 
-function Landing() {
-  return <Navigate replace to={localStorage.getItem('token') ? '/blog' : '/resume'} />;
-}
-
 function App() {
   return (
     <PwaProvider><Router>
@@ -109,10 +91,10 @@ function App() {
       <Navigation />
       <main className="container app-content">
         <Routes>
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<Navigate replace to="/blog" />} />
           <Route path="/blog" element={<ArticleList />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Navigate replace to="/blog" />} />
+          <Route path="/register" element={<Navigate replace to="/blog" />} />
           <Route path="/publish" element={<Publish />} />
           <Route path="/search" element={<UserSearch />} />
           <Route path="/crawler-note" element={<CrawlerNote />} />

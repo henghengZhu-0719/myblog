@@ -33,8 +33,6 @@ function CrawlerNote() {
     if (el) el.scrollTop = el.scrollHeight;
   };
 
-  const token = localStorage.getItem('token');
-
   useEffect(() => {
     getCrawlerNoteStatus()
       .then((res) => setStatus(res.data))
@@ -49,11 +47,6 @@ function CrawlerNote() {
   const sendAgentMessage = async (text) => {
     const trimmed = text.trim();
     if (!trimmed || isStreaming) return;
-    if (!token) {
-      setExtractNotice({ type: 'error', text: '请先登录后再使用网页转笔记功能。' });
-      return;
-    }
-
     setMessages((prev) => [
       ...prev,
       { role: 'user', content: trimmed },
@@ -69,7 +62,6 @@ function CrawlerNote() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ message: trimmed }),
       });
@@ -157,11 +149,6 @@ function CrawlerNote() {
   const handleDirectExtractSave = async () => {
     const url = urlInput.trim();
     if (!url) return;
-    if (!token) {
-      setExtractNotice({ type: 'error', text: '请先登录后再保存笔记。' });
-      return;
-    }
-
     setExtracting(true);
     setExtractNotice(null);
     try {
@@ -196,20 +183,6 @@ function CrawlerNote() {
     setChatInput('');
     sendAgentMessage(text);
   };
-
-  if (!token) {
-    return (
-      <div className="card" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-        <h2>网页转笔记（爬虫 Agent 服务）</h2>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          请先登录账号，以便将抓取整理的笔记直接保存到你的博客文章库中。
-        </p>
-        <Link to="/login" className="btn" style={{ display: 'inline-block', padding: '0.6rem 1.5rem' }}>
-          去登录
-        </Link>
-      </div>
-    );
-  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
