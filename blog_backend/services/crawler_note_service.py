@@ -2,7 +2,7 @@
 专属爬虫 Agent 保存为笔记服务 (Crawler-to-Note Agent Service)
 
 迁移并重构自 MyWeb 的网页提取 + LangGraph ReAct Agent 方案：
-- 网页正文抓取：curl_cffi + BeautifulSoup（Safari iOS 指纹 + 无关标签清理）
+- 网页正文抓取：微信公众号使用外部 RPA，其他网页使用 curl_cffi + BeautifulSoup
 - 智能整理与入库：LangGraph ReAct Agent + MemorySaver，将抓取内容整理为结构化 Markdown 笔记并直接写入本项目的 Article 表
 """
 
@@ -11,17 +11,20 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import asyncio
 import contextvars
-import threading
 import hashlib
+import json
 import logging
 import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any, AsyncIterator
-from urllib.parse import urljoin, urlparse, urldefrag
+from urllib.parse import ParseResult, urldefrag, urljoin, urlparse
 
 from curl_cffi import requests, CurlInfo, CurlOpt
+from curl_cffi.curl import CURL_WRITEFUNC_ERROR
+from curl_cffi.requests.exceptions import RequestException, Timeout
 from charset_normalizer import from_bytes
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
@@ -68,6 +71,7 @@ PAGE_TOTAL_BUDGET_SEC = 55.0
 AGENT_BUDGET_SEC = 120.0
 MAX_PAGES_PER_TURN = 3
 MAX_HTML_BYTES = 5 * 1024 * 1024
+DEFAULT_WECHAT_RPA_BASE_URL = "http://43.142.39.80:8080"
 _fetch_turn: contextvars.ContextVar[dict | None] = contextvars.ContextVar("crawler_fetch_turn", default=None)
 
 MAX_CONTENT_CHARS = 15000
@@ -111,8 +115,79 @@ _TIMINGS = {
 _RETRYABLE_CURL_CODES = {5, 6, 7, 16, 18, 28, 35, 52, 55, 56, 92}
 
 
-def _is_wechat(url: str) -> bool:
-    return urlparse(url).hostname == "mp.weixin.qq.com"
+def _parse_web_url(url: str) -> ParseResult:
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme in ("http", "https") and parsed.hostname and parsed.username is None:
+            return parsed
+    except ValueError:
+        pass
+    raise PageFetchError("请输入有效的 HTTP 或 HTTPS 网页链接。")
+
+
+def _fetch_wechat_article(url: str, deadline: float) -> tuple[str, str, str, str]:
+    base_url = os.getenv("WECHAT_RPA_BASE_URL", "").strip() or DEFAULT_WECHAT_RPA_BASE_URL
+    remaining = deadline - time.monotonic()
+    if remaining < 1:
+        raise PageFetchError("微信文章抓取超时，请稍后再试。")
+
+    chunks = bytearray()
+    oversized = False
+
+    def collect(chunk: bytes):
+        nonlocal oversized
+        if len(chunks) + len(chunk) > MAX_HTML_BYTES:
+            oversized = True
+            return CURL_WRITEFUNC_ERROR
+        chunks.extend(chunk)
+        return len(chunk)
+
+    try:
+        with requests.Session(curl_options={
+            CurlOpt.CONNECTTIMEOUT_MS: int(min(5.0, remaining) * 1000),
+            CurlOpt.PROTOCOLS: 3,
+        }) as session:
+            response = session.post(
+                f"{base_url.rstrip('/')}/api/v1/wechat/fetch",
+                json={"url": url, "include_raw_html": False, "strict_domain": True},
+                timeout=remaining,
+                allow_redirects=False,
+                content_callback=collect,
+            )
+    except RequestException as exc:
+        if oversized:
+            raise PageFetchError("微信抓取服务响应超过 5 MB。") from exc
+        if exc.code == 28:
+            raise PageFetchError("微信文章抓取超时，请稍后再试。") from exc
+        logger.warning("微信抓取服务连接失败 curl=%s", exc.code)
+        raise PageFetchError("无法连接微信抓取服务，请稍后再试。") from exc
+    if not 200 <= response.status_code < 300:
+        raise PageFetchError(f"微信抓取服务返回 HTTP {response.status_code}，请稍后再试。")
+
+    try:
+        data = json.loads(chunks)
+    except ValueError as exc:
+        raise PageFetchError("微信抓取服务返回了无效的响应。") from exc
+    if not isinstance(data, dict):
+        raise PageFetchError("微信抓取服务返回了无效的响应。")
+    status = data.get("status")
+    if status == "blocked":
+        raise PageFetchError("微信公众号要求安全验证或限制访问，请在微信或浏览器打开原文。")
+    if status == "unavailable":
+        raise PageFetchError("微信公众号文章已删除或不可查看。")
+    article = data.get("article")
+    if status != "ok" or not isinstance(article, dict):
+        raise PageFetchError("微信抓取服务返回了无效的文章数据。")
+
+    final_url = data.get("final_url") or url
+    if not isinstance(final_url, str) or _parse_web_url(final_url).hostname != "mp.weixin.qq.com":
+        raise PageFetchError("微信抓取服务返回了无效的文章链接。")
+    title = article.get("title") or data.get("page_title") or url
+    html = article.get("content_html") or ""
+    text = article.get("content_text") or ""
+    if not all(isinstance(field, str) for field in (title, html, text)):
+        raise PageFetchError("微信抓取服务返回了无效的文章数据。")
+    return final_url, title.strip() or url, html, text.strip()
 
 
 def _timing_info(response) -> dict:
@@ -134,9 +209,7 @@ def _network_failure(exc, timings: dict) -> str:
 
 
 def _fetch_html(url: str, deadline: float):
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
-        raise PageFetchError("请输入有效的 HTTP 或 HTTPS 网页链接。")
+    parsed = _parse_web_url(url)
     headers = {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "zh-CN,zh;q=0.9",
@@ -157,7 +230,7 @@ def _fetch_html(url: str, deadline: float):
             nonlocal oversized
             if len(chunks) + len(chunk) > MAX_HTML_BYTES:
                 oversized = True
-                return 0
+                return CURL_WRITEFUNC_ERROR
             chunks.extend(chunk)
             return len(chunk)
 
@@ -165,15 +238,29 @@ def _fetch_html(url: str, deadline: float):
             with requests.Session(
                 impersonate=profile,
                 curl_infos=list(_TIMINGS.values()),
-                curl_options={
-                    CurlOpt.CONNECTTIMEOUT_MS: int(min(5.0, timeout) * 1000),
-                    CurlOpt.TIMEOUT_MS: int(timeout * 1000),
-                    CurlOpt.PROTOCOLS: 3,
-                    CurlOpt.REDIR_PROTOCOLS: 3,
-                },
+                curl_options={CurlOpt.PROTOCOLS: 3},
             ) as session:
-                response = session.get(url, headers=headers, allow_redirects=True, max_redirects=5,
-                                       timeout=timeout, http_version=http_version, content_callback=collect)
+                current_url = url
+                for _ in range(6):
+                    # Inspect redirects before contacting their destination so WeChat
+                    # articles reached through short links also go through the RPA.
+                    hop_timeout = started + timeout - time.monotonic()
+                    if hop_timeout < 0.001:
+                        raise Timeout("Redirect chain timed out", code=28)
+                    session.curl_options[CurlOpt.CONNECTTIMEOUT_MS] = int(min(5.0, hop_timeout) * 1000)
+                    chunks.clear()
+                    response = session.get(
+                        current_url, headers=headers, allow_redirects=False,
+                        timeout=hop_timeout, http_version=http_version, content_callback=collect,
+                    )
+                    if not response.redirect_url:
+                        break
+                    redirect = _parse_web_url(response.redirect_url)
+                    if redirect.hostname == "mp.weixin.qq.com":
+                        return response
+                    current_url = response.redirect_url
+                else:
+                    raise PageFetchError("网页重定向次数超过上限。")
                 timings = _timing_info(response)
                 logger.info("page_fetch host=%s attempt=%d profile=%s http=%s status=%s timings=%s elapsed=%.3f",
                             parsed.hostname, index, profile, http_version, response.status_code, timings, time.monotonic() - started)
@@ -280,13 +367,8 @@ def _download_image(
         return None
 
 
-def _select_main_container(soup: BeautifulSoup, final_url: str):
-    """优先精准定位正文容器（公众号 #js_content > article > main > body）。"""
-    if _is_wechat(final_url):
-        wx_content = soup.select_one("#js_content")
-        if wx_content:
-            return wx_content
-
+def _select_main_container(soup: BeautifulSoup):
+    """优先选择通用网页的正文容器。"""
     for selector in ("article", "main", ".article-content", ".post-content", "#content"):
         node = soup.select_one(selector)
         if node and len(node.get_text(strip=True)) >= 120:
@@ -307,48 +389,41 @@ def fetch_webpage(
     turn = _fetch_turn.get()
     if turn is not None:
         deadline = min(deadline, turn["deadline"])
+    host = None
     try:
-        response = _fetch_html(url, min(deadline, started + PAGE_NETWORK_BUDGET_SEC))
-        declared = response.headers.get("Content-Type", "")
-        if "charset=" in declared.lower() and response.encoding.lower() not in ("iso-8859-1", "latin-1"):
-            html = response.text
+        host = _parse_web_url(url).hostname
+        network_deadline = min(deadline, started + PAGE_NETWORK_BUDGET_SEC)
+        response = None
+        wechat_url = url
+        if host != "mp.weixin.qq.com":
+            response = _fetch_html(url, network_deadline)
+            wechat_url = response.redirect_url
+
+        article_text = ""
+        if wechat_url:
+            final_url, title, html, article_text = _fetch_wechat_article(wechat_url, network_deadline)
             soup = BeautifulSoup(html, "html.parser")
         else:
-            soup = BeautifulSoup(response.content, "html.parser")
-            if not soup.original_encoding or soup.original_encoding.lower() in ("iso-8859-1", "windows-1252"):
-                detected = from_bytes(response.content).best()
-                if detected is not None:
-                    soup = BeautifulSoup(str(detected), "html.parser")
+            final_url = response.url
+            declared = response.headers.get("Content-Type", "")
+            if "charset=" in declared.lower() and response.encoding.lower() not in ("iso-8859-1", "latin-1"):
+                soup = BeautifulSoup(response.text, "html.parser")
+            else:
+                soup = BeautifulSoup(response.content, "html.parser")
+                if not soup.original_encoding or soup.original_encoding.lower() in ("iso-8859-1", "windows-1252"):
+                    detected = from_bytes(response.content).best()
+                    if detected is not None:
+                        soup = BeautifulSoup(str(detected), "html.parser")
 
-        # 微信公众号优先取 #activity-name 作为标题
-        title = ""
-        if _is_wechat(response.url):
-            wx_title = soup.select_one("#activity-name")
-            if wx_title:
-                title = wx_title.get_text(strip=True)
-        if not title and soup.title and soup.title.string:
-            title = soup.title.string.strip()
-        if not title:
-            h1 = soup.find("h1")
-            title = h1.get_text(strip=True) if h1 else url
+            title = soup.title.string.strip() if soup.title and soup.title.string else ""
+            if not title:
+                h1 = soup.find("h1")
+                title = h1.get_text(strip=True) if h1 else url
 
         for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
             tag.decompose()
 
-        if _is_wechat(url) or _is_wechat(response.url):
-            wx_body = soup.select_one("#js_content")
-            if not wx_body or (not wx_body.get_text(strip=True) and not wx_body.find("img")):
-                page_text = soup.get_text(" ", strip=True)
-                if any(word in page_text for word in ("环境异常", "访问频繁", "安全验证", "请完成验证", "访问受限")):
-                    raise PageFetchError("微信公众号要求安全验证或限制访问，已停止抓取。请在微信或浏览器打开原文。")
-                if any(word in page_text for word in ("该内容已被删除", "此内容已被删除", "该内容因违规无法查看", "该公众号已被封禁")):
-                    raise PageFetchError("微信公众号文章已删除或不可查看。")
-                raise PageFetchError("微信公众号未返回有效正文（缺少 #js_content），已停止保存。")
-            body = wx_body
-        else:
-            body = _select_main_container(soup, response.url)
-        if not body.get_text(strip=True) and not body.find("img"):
-            raise PageFetchError("未提取到有效正文。")
+        body = (soup.select_one("#js_content") or soup) if wechat_url else _select_main_container(soup)
 
         # 第一遍：收集所有合法图片并按出现顺序去重
         img_entries: list[tuple[Any, str, str]] = []
@@ -367,7 +442,7 @@ def fetch_webpage(
                 img.decompose()
                 continue
 
-            abs_url = urljoin(response.url, raw_src)
+            abs_url = urljoin(final_url, raw_src)
             alt = (img.get("alt") or "").strip()
             img_entries.append((img, abs_url, alt))
             if download_images and abs_url not in seen_set and len(unique_urls) < max_images:
@@ -381,7 +456,7 @@ def fetch_webpage(
             worker_count = min(8, len(unique_urls))
             pool = ThreadPoolExecutor(max_workers=worker_count)
             future_to_url = {
-                pool.submit(_download_image, u, response.url, deadline): u
+                pool.submit(_download_image, u, final_url, deadline): u
                 for u in unique_urls
             }
             try:
@@ -423,7 +498,9 @@ def fetch_webpage(
             heading_style="ATX",
             bullets="-",
         )
-        markdown_body = re.sub(r"\n{3,}", "\n\n", markdown_body).strip()
+        markdown_body = re.sub(r"\n{3,}", "\n\n", markdown_body.strip() or article_text)
+        if not markdown_body:
+            raise PageFetchError("未提取到有效正文。")
 
         truncated = len(markdown_body) > max_chars
         if truncated:
@@ -440,7 +517,7 @@ def fetch_webpage(
 
         return {
             "success": True,
-            "url": response.url,
+            "url": final_url,
             "title": title[:200],
             "content": markdown_body,
             "length": len(markdown_body),
@@ -450,7 +527,7 @@ def fetch_webpage(
             "cover": cover,
         }
     except Exception as exc:
-        logger.warning("网页提取失败 host=%s type=%s", urlparse(url).hostname, type(exc).__name__)
+        logger.warning("网页提取失败 host=%s type=%s", host, type(exc).__name__)
         return {
             "success": False,
             "url": url,
@@ -691,7 +768,7 @@ class CrawlerNoteService:
             "base_url": base_url or None,
             "tools": self._tool_names or base_tools,
             "features": [
-                "网页正文提取 (curl_cffi + BeautifulSoup)",
+                "网页正文提取（微信公众号使用外部 RPA）",
                 "LangGraph ReAct Agent 智能提炼",
                 "自动保存 Markdown 笔记到博客文章库",
                 "SSE 流式输出与工具调用状态推送",
