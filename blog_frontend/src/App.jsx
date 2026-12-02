@@ -2,15 +2,15 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, Navigate } from 'react-router-dom';
 import { BookOpen, Bot, PenLine, FileText, Wallet, Ellipsis, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import ArticleList from './components/ArticleList';
-import Publish from './components/Publish';
-import ArticleDetail from './components/ArticleDetail';
-import UserSearch from './components/UserSearch';
-import UserHome from './components/UserHome';
-import ArticleEdit from './components/ArticleEdit';
-import AIChat from './components/AIChat';
-import CrawlerNote from './components/CrawlerNote';
-import Expenses from './components/Expenses';
-import Resume from './components/Resume';
+const Publish = React.lazy(() => import('./components/Publish'));
+const ArticleDetail = React.lazy(() => import('./components/ArticleDetail'));
+const UserSearch = React.lazy(() => import('./components/UserSearch'));
+const UserHome = React.lazy(() => import('./components/UserHome'));
+const ArticleEdit = React.lazy(() => import('./components/ArticleEdit'));
+const AIChat = React.lazy(() => import('./components/AIChat'));
+const CrawlerNote = React.lazy(() => import('./components/CrawlerNote'));
+const Expenses = React.lazy(() => import('./components/Expenses'));
+const Resume = React.lazy(() => import('./components/Resume'));
 import { Modal, PageState } from './components/ui';
 import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
 
@@ -90,7 +90,7 @@ function App() {
       <RouteScroll />
       <Navigation />
       <main className="container app-content">
-        <Routes>
+        <React.Suspense fallback={<PageState kind="loading" title="加载页面…"/>}><Routes>
           <Route path="/" element={<Navigate replace to="/blog" />} />
           <Route path="/blog" element={<ArticleList />} />
           <Route path="/login" element={<Navigate replace to="/blog" />} />
@@ -105,7 +105,7 @@ function App() {
           <Route path="/article/:id" element={<ArticleDetail />} />
           <Route path="/edit/:id" element={<ArticleEdit />} />
           <Route path="*" element={<PageState title="页面不存在" description="该页面可能已经移动或删除。"><Link className="btn" to="/blog">返回博客</Link></PageState>} />
-        </Routes>
+        </Routes></React.Suspense>
       </main>
       <UpdateBanner/>
     </Router></PwaProvider>
