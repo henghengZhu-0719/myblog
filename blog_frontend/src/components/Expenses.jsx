@@ -54,6 +54,50 @@ export default function Expenses() {
   const [date, setDate] = useState('');
   const [budgetAmount, setBudgetAmount] = useState('');
   const [budgetLoading, setBudgetLoading] = useState(false);
+  const [rules, setRules] = useState([]);
+  const [ruleMonths, setRuleMonths] = useState('');
+  const [quickText, setQuickText] = useState('');
+  const [quickRows, setQuickRows] = useState([]);
+  async function loadRules() {
+    try { const {data} = await api.get('/expenses/recurring'); setRules(data); }
+    catch (err) { setPanelError(expenseError(err, '读取固定支出')); }
+  }
+  async function addRule(event) {
+    event.preventDefault();
+    if (lock.current || !validMoney(amount) || Number(amount) <= 0 || !subject.trim()) return;
+    lock.current = true; setBusy(true); setPanelError('');
+    try {
+      await api.post('/expenses/recurring', {subject:subject.trim(),amount,starts_on:date || day,months:ruleMonths ? Number(ruleMonths) : null});
+      setAmount(''); setSubject(''); await loadRules();
+      setNotice('规则已保存，下次记账时自动生成本月支出');
+    } catch(err) { setPanelError(expenseError(err,'保存规则')); }
+    finally { lock.current=false; setBusy(false); }
+  }
+  async function removeRule(id) {
+    if (lock.current || !window.confirm('停止此规则？已生成的账单将保留。')) return;
+    lock.current=true;setBusy(true);setPanelError('');
+    try { await api.delete('/expenses/recurring/'+id); await loadRules(); }
+    catch(err) {setPanelError(expenseError(err,'停止规则'));}
+    finally {lock.current=false;setBusy(false);}
+  }
+  function previewQuick() {
+    const parts = quickText.split(/[，,；;\n]+/).map(x=>x.trim()).filter(Boolean);
+    const rows = parts.map(part => {
+      const match = part.match(/^(.+?)\s*[：:]?\s*(\d{1,10}(?:\.\d{1,2})?)\s*元?$/);
+      return match && match[1].trim() && Number(match[2])>0 ? {subject:match[1].trim(),amount:match[2],spent_on:day} : null;
+    });
+    if (!rows.length || rows.length>30 || rows.some(x=>!x || x.subject.length>120)) {
+      setQuickRows([]);setPanelError('请输入消费对象和金额，例如：早餐12，超市20（最多30笔）');return;
+    }
+    setPanelError('');setQuickRows(rows);
+  }
+  async function saveQuick() {
+    if (lock.current || !quickRows.length) return;
+    lock.current=true;setBusy(true);setPanelError('');
+    try {await api.post('/expenses/batch',quickRows);changeMonth(day.slice(0,7));refresh();setPanel(null);setNotice('已记录 '+quickRows.length+' 笔');}
+    catch(err){setPanelError(expenseError(err,'批量记账'));}
+    finally{lock.current=false;setBusy(false);}
+  }
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [panelError, setPanelError] = useState('');
@@ -328,6 +372,7 @@ export default function Expenses() {
     budget: '月初金额',
     stats: '消费趋势',
     delete: '删除这笔消费？',
+    recurring: '固定支出与分摊', quick: '快捷记账',
   }[panel];
   const trendMax = trend ? Math.max(1, ...trend.map(row => Number(row.total))) : 1;
 
@@ -339,6 +384,7 @@ export default function Expenses() {
         setStatsError('');
         setPanel('stats');
       }}><BarChart3 size={17} aria-hidden="true"/>趋势</Button>
+      <Button variant="secondary" onClick={()=>{setPanelError('');setRules([]);setAmount('');setSubject('');setDate(day);setRuleMonths('');setPanel('recurring');loadRules();}}>固定支出</Button>
     </header>
 
     <section className="expense-overview" aria-label="收支概览">
@@ -421,7 +467,28 @@ export default function Expenses() {
     </div>
 
     <Modal id="expense-dialog" open={dialogOpen} onClose={closePanel} title={panelTitle} busy={busy}>
+      {panel === 'quick' && <div className="expense-entry">
+        <label htmlFor="expense-quick">输入消费对象和金额</label>
+        <textarea id="expense-quick" value={quickText} disabled={busy} onChange={e=>{setQuickText(e.target.value);setQuickRows([]);}} placeholder="早餐12，超市20"/>
+        <Button variant="secondary" disabled={busy} onClick={previewQuick}>预览</Button>
+        {quickRows.map((row,i)=><p key={i}>{row.subject} · {money(row.amount)}</p>)}
+        {panelError && <Notice>{panelError}</Notice>}
+        <Button busy={busy} disabled={!quickRows.length} onClick={saveQuick}>确认记账</Button>
+      </div>}
+      {panel === 'recurring' && <div className="expense-entry">
+        {rules.map(rule=><div key={rule.id}><p>{rule.subject} · {money(rule.amount)} · {rule.months ? '分 '+rule.months+' 个月' : '每月'} · {rule.starts_on.slice(0,7)} 起</p><Button variant="secondary" disabled={busy} onClick={()=>removeRule(rule.id)}>停止规则</Button></div>)}
+        <form className="expense-entry" onSubmit={addRule}>
+          <label>消费对象<input value={subject} maxLength={120} disabled={busy} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>金额（分摊时填总金额）<input inputMode="decimal" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)}/></label>
+          <label>开始月份<input type="month" value={(date||day).slice(0,7)} disabled={busy} onChange={e=>setDate(e.target.value ? e.target.value+'-01' : day)}/></label>
+          <label>类型<select value={ruleMonths} disabled={busy} onChange={e=>setRuleMonths(e.target.value)}><option value="">每月固定支出</option><option value="12">年付分摊（12个月）</option></select></label>
+          <p>本月首次新增消费时生成当月固定支出，不重复生成。</p>
+          {panelError && <Notice>{panelError}</Notice>}
+          <Button type="submit" busy={busy} disabled={!subject.trim() || !validMoney(amount) || Number(amount)<=0}>保存规则</Button>
+        </form>
+      </div>}
       {panel === 'entry' && <form className="expense-entry expense-entry-transaction" onSubmit={save}>
+        {!editing && <Button type="button" variant="secondary" disabled={busy} onClick={()=>{setQuickText('');setQuickRows([]);setPanelError('');setPanel('quick');}}>文字快捷记账</Button>}
         <div className="expense-field">
           <label htmlFor="expense-amount">金额</label>
           <div className="expense-amount">
