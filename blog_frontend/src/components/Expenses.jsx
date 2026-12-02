@@ -19,6 +19,14 @@ const shiftMonth = (month, offset) => {
   return day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0');
 };
 
+const monthCache = new Map();
+const categoryOf = subject => {
+  if (/早餐|午饭|晚饭|午餐|晚餐|咖啡|奶茶|外卖|餐饮/.test(subject)) return '餐饮';
+  if (/超市|购物|日用品/.test(subject)) return '购物';
+  if (/公交|地铁|打车|充电|交通/.test(subject)) return '交通';
+  if (/会员|服务器|域名|codex|claude|gpt|cursor|minimax|订阅/i.test(subject)) return '订阅与技术';
+  return '其他';
+};
 const validMoney = amount => /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim());
 
 function expenseError(err, action) {
@@ -35,7 +43,7 @@ export default function Expenses() {
   const [day, setDay] = useState(today);
   const currentMonth = day.slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => { const cached = monthCache.get(currentMonth); return cached ? {...cached, month: currentMonth, revision: -1} : null; });
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
   const [overview, setOverview] = useState(null);
@@ -45,6 +53,7 @@ export default function Expenses() {
   const [subject, setSubject] = useState('');
   const [date, setDate] = useState('');
   const [budgetAmount, setBudgetAmount] = useState('');
+  const [budgetLoading, setBudgetLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [panelError, setPanelError] = useState('');
@@ -98,7 +107,11 @@ export default function Expenses() {
     setLoadError('');
     api.get('/expenses', { params: { month }, signal: controller.signal })
       .then(({ data }) => {
-        if (!controller.signal.aborted) setData({ ...data, month, revision });
+        if (!controller.signal.aborted) {
+          monthCache.set(month, data);
+          if (monthCache.size > 12) monthCache.delete(monthCache.keys().next().value);
+          setData({ ...data, month, revision });
+        }
       })
       .catch(err => {
         if (!controller.signal.aborted) setLoadError(expenseError(err, '账单加载'));
@@ -146,6 +159,12 @@ export default function Expenses() {
   const filteredTotal = keyword ? visible.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100 : 0;
   const openingAmount = monthData?.opening_amount;
   const remaining = monthData?.remaining;
+  const daysLeft = new Date(Number(day.slice(0,4)), Number(day.slice(5,7)), 0).getDate() - Number(day.slice(8,10)) + 1;
+  const categories = Object.entries(records.reduce((acc, row) => {
+    const key = categoryOf(row.subject);
+    acc[key] = (acc[key] || 0) + Math.round(Number(row.amount) * 100);
+    return acc;
+  }, {})).sort((a,b) => b[1]-a[1]);
   const overBudget = Number(remaining) < 0;
   const safeBudget = Math.max(Number(openingAmount), 1);
   const suggestions = (overview?.subjects ?? []).filter(item =>
@@ -154,12 +173,15 @@ export default function Expenses() {
 
   function refresh() {
     setLoadError('');
+    monthCache.clear();
     setRevision(value => value + 1);
   }
 
   function changeMonth(nextMonth) {
     setLoadError('');
     setQuery('');
+    const cached = monthCache.get(nextMonth);
+    setData(cached ? {...cached, month: nextMonth, revision: -1} : null);
     setMonth(nextMonth);
   }
 
@@ -181,7 +203,7 @@ export default function Expenses() {
   }
 
   function closePanel() {
-    if (lock.current) return;
+    if (lock.current || budgetLoading) return;
     if (panel === 'delete') {
       flushSync(() => {
         setPanelError('');
@@ -220,7 +242,7 @@ export default function Expenses() {
 
   async function saveBudget(event) {
     event.preventDefault();
-    if (lock.current || !validMoney(budgetAmount)) return;
+    if (lock.current || budgetLoading || !validMoney(budgetAmount)) return;
     lock.current = true;
     setBusy(true);
     setPanelError('');
@@ -346,6 +368,7 @@ export default function Expenses() {
           <dd className={overBudget && !loadError ? 'expense-over-budget' : undefined}>{remaining != null && !loadError ? money(remaining) : '—'}</dd>
         </div>
       </dl>
+      {month === currentMonth && remaining != null && !loadError && <p className="expense-filter-total">日均可用 {money(Math.max(0, Number(remaining)) / daysLeft)} · 剩余 {daysLeft} 天（含今天）</p>}
     </section>
 
     <section aria-labelledby="expense-records-heading">
@@ -446,10 +469,27 @@ export default function Expenses() {
         </div>}
         <label htmlFor="opening-amount">{month} · 金额（元）</label>
         <input id="opening-amount" inputMode="decimal" value={budgetAmount} onChange={event => setBudgetAmount(event.target.value)} placeholder="0.00" maxLength={13} disabled={busy}/>
+        <Button type="button" variant="secondary" disabled={busy || budgetLoading} onClick={async () => {
+          setBudgetLoading(true); setPanelError('');
+          try {
+            const {data: previous} = await api.get('/expenses', {params: {month: shiftMonth(month, -1)}});
+            if (previous.opening_amount == null) setPanelError('上个月未设置月初金额');
+            else setBudgetAmount(previous.opening_amount);
+          } catch (err) { setPanelError(expenseError(err, '读取上月金额')); }
+          finally {setBudgetLoading(false);}
+        }}>沿用上月金额</Button>
         {panelError && <Notice>{panelError}</Notice>}
-        <div className="expense-entry-actions"><Button type="submit" busy={busy} disabled={!validMoney(budgetAmount)}>保存</Button></div>
+        <div className="expense-entry-actions"><Button type="submit" busy={busy} disabled={budgetLoading || !validMoney(budgetAmount)}>保存</Button></div>
       </form>}
       {statsOpen && <>
+        {monthData && !loadError && <section>
+          <h3>当月消费结构</h3>
+          <p className="expense-filter-total">{records.length} 笔 · 共 {money(monthData.total)}</p>
+          {categories.map(([label, cents]) => <div className="expense-trend-row" key={label}>
+            <span>{label}</span><div className="expense-trend-track"><div style={{width: (cents / Math.max(1, Number(monthData.total)*100) * 100) + '%'}}/></div><strong>{money(cents/100)}</strong>
+          </div>)}
+          {trend?.length >= 2 && <p className="expense-filter-total">较上月支出变化 {money(Number(monthData.total) - Number(trend[trend.length-2].total))}</p>}
+        </section>}
         <p className="expense-filter-total">截至 {month} 的最近六个月</p>
         {statsError ? <Notice>{statsError}<button type="button" className="expense-inline" onClick={() => {
           setStatsError('');
