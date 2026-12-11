@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from database import Base, SessionLocal, engine
-from routers import user, article, ai, crawler_note, expenses
+from routers import user, article, ai, crawler_note, expenses, wallet
 from utils.owner import initialize_owner
 
 
@@ -50,3 +50,4 @@ app.include_router(article.router, prefix="/api", tags=["文章"])
 app.include_router(ai.router, prefix="/api/ai", tags=["AI"])
 app.include_router(crawler_note.router, prefix="/api/crawler-note", tags=["爬虫笔记服务"])
 app.include_router(expenses.router, prefix="/api", tags=["记账"])
+app.include_router(wallet.router, prefix="/api", tags=["个人钱包"])

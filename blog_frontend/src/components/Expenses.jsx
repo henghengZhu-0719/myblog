@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { BarChart3, ChevronLeft, ChevronRight, Download, Plus, Search, Trash2, X } from 'lucide-react';
 import api from '../api';
 import { Button, Modal, Notice, PageState } from './ui';
@@ -318,6 +319,7 @@ export default function Expenses() {
         setPanel('stats');
       }}><BarChart3 size={17} aria-hidden="true"/>趋势</Button>
     </header>
+    <Link className="wallet-entry-link" to="/expenses/wallet">个人钱包 <ChevronRight size={16} aria-hidden="true"/></Link>
 
     <section className="expense-overview" aria-label="收支概览">
       <div className="expense-overview-header">

@@ -1,0 +1,74 @@
+.wallet-entry-link,
+.wallet-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.wallet-page {
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.wallet-heading,
+.wallet-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wallet-heading h1 { margin: 0; }
+.wallet-local { margin: 6px 0 18px; }
+.wallet-muted { color: var(--text-secondary); font-size: 13px; }
+.wallet-positive { color: var(--primary); }
+.wallet-negative { color: var(--danger-text); }
+
+.wallet-summary {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.wallet-summary-top { color: var(--text-secondary); font-size: 14px; }
+.wallet-summary > strong { display: block; margin-block: 8px 4px; font-size: clamp(26px, 7vw, 38px); overflow-wrap: anywhere; }
+.wallet-summary p { margin: 0; font-size: 14px; }
+.wallet-summary, .wallet-details, .wallet-history { font-variant-numeric: tabular-nums; }
+.wallet-details { margin-block: 14px 24px; }
+.wallet-details > div,
+.wallet-history summary,
+.wallet-history dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.wallet-details > div > :not(:first-child),
+.wallet-history summary > :not(:first-child),
+.wallet-history dd { text-align: end; overflow-wrap: anywhere; }
+.wallet-detail-head { color: var(--text-secondary); }
+.wallet-history h2 { margin: 0; font-size: 17px; }
+.wallet-history summary { cursor: pointer; }
+.wallet-history summary::-webkit-details-marker { display: none; }
+.wallet-history summary time::before { content: '▸'; margin-inline-end: 5px; }
+.wallet-history details[open] summary time::before { content: '▾'; }
+.wallet-history dl { padding-inline-start: 12px; }
+.wallet-history details > button { margin-block: 8px; }
+
+.wallet-form,
+.wallet-form label { display: grid; gap: 8px; min-width: 0; }
+.wallet-form label { font-size: 13px; }
+.wallet-form input { width: 100%; min-width: 0; min-height: 44px; margin: 0; }
+.wallet-form p { margin: 0; }
+.wallet-paste { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.wallet-paste button { min-height: 44px; }
+.wallet-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

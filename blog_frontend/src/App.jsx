@@ -10,6 +10,7 @@ import ArticleEdit from './components/ArticleEdit';
 import AIChat from './components/AIChat';
 import CrawlerNote from './components/CrawlerNote';
 import Expenses from './components/Expenses';
+import PersonalWallet from './components/PersonalWallet';
 import Resume from './components/Resume';
 import { Modal, PageState } from './components/ui';
 import { PwaProvider, InstallAction, UpdateBanner } from './components/Pwa';
@@ -99,6 +100,7 @@ function App() {
           <Route path="/search" element={<UserSearch />} />
           <Route path="/crawler-note" element={<CrawlerNote />} />
           <Route path="/expenses" element={<Expenses />} />
+          <Route path="/expenses/wallet" element={<PersonalWallet />} />
           <Route path="/ai" element={<AIChat />} />
           <Route path="/resume" element={<Resume />} />
           <Route path="/user/:id" element={<UserHome />} />
