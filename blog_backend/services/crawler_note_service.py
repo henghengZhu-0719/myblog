@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 import asyncio
 import contextvars
 import hashlib
@@ -560,9 +561,74 @@ def save_article_to_db(user_id: int, title: str, content: str, cover: str = "") 
             "user_id": article.user_id,
             "cover": article.cover,
             "length": len(article.content or ""),
+            "action": "created",
         }
     finally:
         db.close()
+
+
+def update_article_in_db(
+    user_id: int,
+    article_id: int,
+    title: str = "",
+    content: str = "",
+    cover: str = "",
+) -> dict[str, Any] | None:
+    """更新当前用户的已有博客文章，返回更新后的元信息；不存在或无权限时返回 None。"""
+    db = SessionLocal()
+    try:
+        article = (
+            db.query(Article)
+            .filter(Article.id == article_id, Article.user_id == user_id)
+            .first()
+        )
+        if not article:
+            return None
+
+        if title and title.strip():
+            article.title = title.strip()[:200]
+        if content and content.strip():
+            article.content = content
+        effective_cover = (cover or "").strip()
+        if effective_cover:
+            article.cover = effective_cover
+        elif not article.cover and article.content:
+            match = re.search(r"!\[[^\]]*\]\((/api/uploads/notes/[^)\s]+)\)", article.content)
+            if match:
+                article.cover = match.group(1)
+
+        db.commit()
+        db.refresh(article)
+        return {
+            "id": article.id,
+            "title": article.title,
+            "user_id": article.user_id,
+            "cover": article.cover,
+            "length": len(article.content or ""),
+            "action": "updated",
+        }
+    finally:
+        db.close()
+
+
+@contextmanager
+def bind_note_request_context(
+    user_id: int,
+    saved_notes: list[dict[str, Any]],
+    budget_sec: float = AGENT_BUDGET_SEC,
+):
+    """为单次请求绑定用户归属、保存结果收集器与网页抓取预算上下文。"""
+    user_token = _current_user_id.set(user_id)
+    notes_token = _saved_notes_var.set(saved_notes)
+    fetch_token = _fetch_turn.set(
+        {"deadline": time.monotonic() + budget_sec, "seen": set(), "lock": threading.Lock()}
+    )
+    try:
+        yield
+    finally:
+        _fetch_turn.reset(fetch_token)
+        _current_user_id.reset(user_token)
+        _saved_notes_var.reset(notes_token)
 
 
 @tool
@@ -644,6 +710,65 @@ def list_my_notes(limit: int = 10) -> str:
         return "最近的笔记列表：\n" + "\n".join(lines)
     finally:
         db.close()
+
+
+@tool
+def get_note_detail(article_id: int) -> str:
+    """根据文章 ID 读取当前用户某篇已保存博客/笔记的标题、封面和正文内容。"""
+    user_id = _current_user_id.get()
+    if not user_id:
+        return "无法确定笔记归属。"
+
+    db = SessionLocal()
+    try:
+        article = (
+            db.query(Article)
+            .filter(Article.id == article_id, Article.user_id == user_id)
+            .first()
+        )
+        if not article:
+            return f"未找到 ID 为 {article_id} 的文章。"
+        body = article.content or ""
+        if len(body) > MAX_CONTENT_CHARS:
+            body = body[:MAX_CONTENT_CHARS] + "\n\n...[正文过长已截断]"
+        return (
+            f"文章 ID：{article.id}\n"
+            f"标题：{article.title}\n"
+            f"封面：{article.cover or '无'}\n\n"
+            f"正文内容：\n\n{body}"
+        )
+    finally:
+        db.close()
+
+
+@tool
+def update_note(article_id: int, title: str = "", content: str = "", cover: str = "") -> str:
+    """更新当前用户已有的博客文章（传入要修改的 title、content 或 cover，空字符串表示保持原值）。"""
+    user_id = _current_user_id.get()
+    if not user_id:
+        return "更新失败：无法确定笔记归属。"
+
+    updated = update_article_in_db(
+        user_id=user_id,
+        article_id=article_id,
+        title=title,
+        content=content,
+        cover=cover,
+    )
+    if not updated:
+        return f"更新失败：未找到 ID 为 {article_id} 的文章。"
+
+    collector = _saved_notes_var.get()
+    if collector is not None:
+        collector.append(updated)
+
+    return (
+        f"文章更新成功！\n"
+        f"- ID: {updated['id']}\n"
+        f"- 标题: {updated['title']}\n"
+        f"- 封面: {updated['cover'] or '无'}\n"
+        f"- 字符数: {updated['length']}"
+    )
 
 
 def _build_optional_search_tool():
@@ -819,39 +944,33 @@ class CrawlerNoteService:
         effective_thread = f"crawler_note_user_{user_id}" + (f":{thread_id[:128]}" if thread_id else "")
 
         saved_notes: list[dict[str, Any]] = []
-        user_token = _current_user_id.set(user_id)
-        notes_token = _saved_notes_var.set(saved_notes)
         emitted_note_count = 0
-        fetch_token = _fetch_turn.set({"deadline": time.monotonic() + AGENT_BUDGET_SEC, "seen": set(), "lock": threading.Lock()})
 
-        try:
-            async with asyncio.timeout(AGENT_BUDGET_SEC):
-                async for event in agent.astream_events(
-                    {"messages": [{"role": "user", "content": message}]},
-                    config={"configurable": {"thread_id": effective_thread}, "recursion_limit": 12},
-                    version="v2",
-                ):
-                    kind = event.get("event")
+        with bind_note_request_context(user_id, saved_notes, budget_sec=AGENT_BUDGET_SEC):
+            try:
+                async with asyncio.timeout(AGENT_BUDGET_SEC):
+                    async for event in agent.astream_events(
+                        {"messages": [{"role": "user", "content": message}]},
+                        config={"configurable": {"thread_id": effective_thread}, "recursion_limit": 12},
+                        version="v2",
+                    ):
+                        kind = event.get("event")
 
-                    if kind == "on_chat_model_stream":
-                        text = _extract_chunk_text(event["data"]["chunk"])
-                        if text:
-                            yield {"type": "text", "content": text}
+                        if kind == "on_chat_model_stream":
+                            text = _extract_chunk_text(event["data"]["chunk"])
+                            if text:
+                                yield {"type": "text", "content": text}
 
-                    elif kind == "on_tool_start":
-                        yield {"type": "tool_start", "tool": event.get("name", "unknown")}
+                        elif kind == "on_tool_start":
+                            yield {"type": "tool_start", "tool": event.get("name", "unknown")}
 
-                    elif kind == "on_tool_end":
-                        yield {"type": "tool_end", "tool": event.get("name", "unknown")}
-                        while emitted_note_count < len(saved_notes):
-                            yield {"type": "note_saved", "article": saved_notes[emitted_note_count]}
-                            emitted_note_count += 1
-        except TimeoutError:
-            yield {"type": "error", "content": "本轮任务超过 120 秒，已停止。已保存的笔记不会撤销。"}
-        finally:
-            _fetch_turn.reset(fetch_token)
-            _current_user_id.reset(user_token)
-            _saved_notes_var.reset(notes_token)
+                        elif kind == "on_tool_end":
+                            yield {"type": "tool_end", "tool": event.get("name", "unknown")}
+                            while emitted_note_count < len(saved_notes):
+                                yield {"type": "note_saved", "article": saved_notes[emitted_note_count]}
+                                emitted_note_count += 1
+            except TimeoutError:
+                yield {"type": "error", "content": "本轮任务超过 120 秒，已停止。已保存的笔记不会撤销。"}
 
 
 _crawler_note_service: CrawlerNoteService | None = None

@@ -21,6 +21,7 @@ export const uploadEditorImage = (file) => {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 };
+export const getAiWorkbenchStatus = () => api.get('/ai/status');
 export const getCrawlerNoteStatus = () => api.get('/crawler-note/status');
 export const extractWebpageNote = (data) => api.post('/crawler-note/extract', data);
 

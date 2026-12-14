@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, PageState, ConfirmDialog } from './ui';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getArticleDetail, deleteArticle } from '../api';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import RichMarkdown from './RichMarkdown';
 import '../markdown.css';
 import './ArticleDetail.css';
 
@@ -59,11 +58,7 @@ function ArticleDetail() {
         {article.cover && <img src={article.cover} alt="Cover" style={{maxWidth: '100%', marginBottom: '20px', borderRadius: '4px'}} />}
         
         <div className="markdown-content">
-          <Markdown 
-            remarkPlugins={[remarkGfm]}
-          >
-            {article.content}
-          </Markdown>
+          <RichMarkdown>{article.content}</RichMarkdown>
         </div>
       </div>
       <ConfirmDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} onConfirm={handleDelete} title="删除文章？" description="删除后无法恢复，请确认是否继续。" confirmLabel="删除文章" busy={deleting} error={deleteError}/>

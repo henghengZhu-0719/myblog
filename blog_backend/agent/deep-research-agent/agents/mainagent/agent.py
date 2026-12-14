@@ -46,18 +46,22 @@ class AgentService:
             self.agent = ResearchAgentFactory.create(self.config)
             logger.info("agent 初始化完成")
 
-    async def stream(self, user_input: str):
+    async def stream(self, user_input: str, thread_id: str | None = None):
         """流式调用 agent，逐个 yield 事件。
 
-        适用于 FastAPI StreamingResponse 等场景。
+        支持传入 thread_id 保持多轮对话上下文，适用于 FastAPI StreamingResponse 等场景。
         """
         if self.agent is None:
             raise RuntimeError("AgentService 未初始化，请先调用 init()")
 
+        effective_thread = (thread_id or "default").strip()[:128] or "default"
         async for event in self.agent.astream_events(
             {"messages": [{"role": "user", "content": user_input}]},
             version="v2",
-            config={"recursion_limit": self.config.recursion_limit},
+            config={
+                "configurable": {"thread_id": effective_thread},
+                "recursion_limit": self.config.recursion_limit,
+            },
         ):
             yield event
 
